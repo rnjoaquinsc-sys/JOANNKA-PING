@@ -93,7 +93,8 @@ public class PingVpnService extends VpnService{
    if(active){loadVals();startAt=System.currentTimeMillis();nextUpAt=0;nextDownAt=0;}
    return START_STICKY;}
   if(running){loadVals();return START_STICKY;}
-  if(intent!=null&&intent.hasExtra("active")&&!wantActive&&tun!=null)return START_NOT_STICKY;
+  if(intent!=null&&intent.hasExtra("active")&&!wantActive&&!running
+   &&!intent.getBooleanExtra("startVpn",false))return START_NOT_STICKY;
   active=wantActive;
   loadVals();startAt=System.currentTimeMillis();nextUpAt=0;nextDownAt=0;
   Builder b=new Builder();
