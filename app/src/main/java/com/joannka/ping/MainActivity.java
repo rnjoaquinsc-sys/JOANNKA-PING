@@ -1,128 +1,157 @@
 package com.joannka.ping;
 
-import android.app.Activity;
+import android.app.*;
 import android.graphics.Color;
-import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
-import android.os.Bundle;
-import android.os.Handler;
-import android.os.Looper;
+import android.os.*;
 import android.view.Gravity;
-import android.widget.Button;
-import android.widget.LinearLayout;
-import android.widget.ScrollView;
-import android.widget.TextView;
-
-import java.net.InetSocketAddress;
-import java.net.Socket;
+import android.widget.*;
 
 public class MainActivity extends Activity {
+    TextView selected,status,ping;
+    Button startBtn;
+    Handler handler=new Handler();
+    boolean running=false;
 
-    private TextView pingText;
-    private final Handler handler = new Handler(Looper.getMainLooper());
-    private boolean running = true;
+    GradientDrawable bg(String c,int r){GradientDrawable d=new GradientDrawable();d.setColor(Color.parseColor(c));d.setCornerRadius(r);return d;}
+    GradientDrawable border(String c){GradientDrawable d=bg("#0E2A22",35);d.setStroke(3,Color.parseColor(c));return d;}
+    TextView text(String s,int size,String c,boolean bold){TextView t=new TextView(this);t.setText(s);t.setTextSize(size);t.setTextColor(Color.parseColor(c));if(bold)t.setTypeface(null,1);return t;}
+    LinearLayout card(){LinearLayout l=new LinearLayout(this);l.setOrientation(LinearLayout.VERTICAL);l.setPadding(40,35,40,35);l.setBackground(bg("#14202B",35));LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,-2);p.setMargins(0,14,0,14);l.setLayoutParams(p);return l;}
+    ScrollView page(LinearLayout root){ScrollView s=new ScrollView(this);s.setBackgroundColor(Color.parseColor("#07131D"));root.setOrientation(LinearLayout.VERTICAL);root.setPadding(45,55,45,60);s.addView(root);return s;}
+    Button greenBtn(String s){Button b=new Button(this);b.setText(s);b.setTextColor(Color.WHITE);b.setTextSize(18);b.setBackground(bg("#18C94E",30));b.setPadding(20,32,20,32);return b;}
 
-    @Override
-    protected void onCreate(Bundle savedInstanceState) {
-        super.onCreate(savedInstanceState);
+    Runnable task=new Runnable(){public void run(){if(!running)return;
+        new Thread(()->{long st=System.currentTimeMillis();String r;
+            try{java.net.Socket sock=new java.net.Socket();sock.connect(new java.net.InetSocketAddress("8.8.8.8",53),2000);sock.close();r=(System.currentTimeMillis()-st)+" ms";}
+            catch(Exception e){r="Sin conexión";}
+            String fr=r;runOnUiThread(()->{if(ping!=null)ping.setText("Ping: "+fr);});
+        }).start();handler.postDelayed(this,1000);}};
 
-        ScrollView scroll = new ScrollView(this);
-        scroll.setBackgroundColor(Color.parseColor("#0A0000"));
+    protected void onCreate(Bundle b){super.onCreate(b);showHome();}
 
-        LinearLayout root = new LinearLayout(this);
-        root.setOrientation(LinearLayout.VERTICAL);
-        root.setPadding(48, 64, 48, 64);
-        scroll.addView(root);
+    void showHome(){
+        LinearLayout root=new LinearLayout(this);
+        root.addView(text("☰   ◉ JOANNKA PING        ♛",22,"#2EE66B",true));
+        root.addView(text("Select Games",30,"#FFFFFF",true));
+        LinearLayout sel=card();selected=text("Toca pa' elegir una app",18,"#B8C4CE",false);selected.setGravity(Gravity.CENTER);sel.addView(selected);
+        sel.setOnClickListener(v->{String[] a={"Free Fire","TikTok","Facebook","WhatsApp"};
+            new AlertDialog.Builder(this).setTitle("Select Games").setItems(a,(d,w)->selected.setText(a[w]+"\n1 app selected")).show();});
+        root.addView(sel);
 
-        TextView title = new TextView(this);
-        title.setText("JOANNKA PING");
-        title.setTextColor(Color.parseColor("#FF1A1A"));
-        title.setTextSize(34);
-        title.setTypeface(Typeface.DEFAULT_BOLD);
-        title.setGravity(Gravity.CENTER);
-        title.setShadowLayer(24, 0, 0, Color.RED);
-        root.addView(title);
+        LinearLayout row=new LinearLayout(this);row.addView(text("Game Control",30,"#FFFFFF",true));
+        status=text("  ● Stopped",16,"#FF4444",false);row.addView(status);root.addView(row);
 
-        TextView sub = new TextView(this);
-        sub.setText("Monitor de ping en vivo");
-        sub.setTextColor(Color.parseColor("#FF8080"));
-        sub.setTextSize(15);
-        sub.setGravity(Gravity.CENTER);
-        sub.setPadding(0, 12, 0, 48);
-        root.addView(sub);
+        LinearLayout control=card();startBtn=greenBtn("Start Ping Monitor");
+        ping=text("Ping: -- ms",17,"#B8C4CE",false);ping.setPadding(0,28,0,0);
+        startBtn.setOnClickListener(v->{running=!running;
+            startBtn.setText(running?"Stop Ping Monitor":"Start Ping Monitor");
+            startBtn.setBackground(bg(running?"#E63B3B":"#18C94E",30));
+            status.setText(running?"  ● Running":"  ● Stopped");
+            status.setTextColor(Color.parseColor(running?"#2EE66B":"#FF4444"));
+            if(running)handler.post(task);});
+        control.addView(startBtn);control.addView(ping);root.addView(control);
 
-        LinearLayout card = new LinearLayout(this);
-        card.setOrientation(LinearLayout.VERTICAL);
-        card.setGravity(Gravity.CENTER);
-        card.setPadding(32, 56, 32, 56);
-        GradientDrawable bg = new GradientDrawable();
-        bg.setColor(Color.parseColor("#1A0505"));
-        bg.setCornerRadius(48);
-        bg.setStroke(4, Color.parseColor("#FF1A1A"));
-        card.setBackground(bg);
-        root.addView(card);
+        root.addView(text("Game Scenes",30,"#FFFFFF",true));
+        addSceneCard(root,"♡  Login and Matchmaking ♛","Simulates a slow network during login...",true);
+        addSceneCard(root,"ϟ  Skill Cast Stability ♛","Adds light jitter and ...",false);
+        addSceneCard(root,"➤  High-Latency Duel ♛","Simulates a high-latency...",false);
 
-        TextView label = new TextView(this);
-        label.setText("PING ACTUAL");
-        label.setTextColor(Color.WHITE);
-        label.setTextSize(14);
-        label.setGravity(Gravity.CENTER);
-        card.addView(label);
+        LinearLayout more=card();TextView mt=text("More Scenes",20,"#FFFFFF",false);mt.setGravity(Gravity.CENTER);more.addView(mt);
+        more.setOnClickListener(v->showScenes());root.addView(more);
 
-        pingText = new TextView(this);
-        pingText.setText("-- ms");
-        pingText.setTextColor(Color.parseColor("#FF1A1A"));
-        pingText.setTextSize(56);
-        pingText.setTypeface(Typeface.DEFAULT_BOLD);
-        pingText.setGravity(Gravity.CENTER);
-        pingText.setShadowLayer(28, 0, 0, Color.RED);
-        card.addView(pingText);
+        root.addView(text("Floating Window",28,"#FFFFFF",true));
+        LinearLayout fw=card();fw.addView(text("◎  Floating Style Setting        ›",19,"#FFFFFF",false));root.addView(fw);
 
-        String[] scenes = {"Escena 1", "Escena 2", "Escena 3", "Escena 4"};
-        for (String scene : scenes) {
-            Button b = new Button(this);
-            b.setText(scene);
-            b.setTextColor(Color.WHITE);
-            b.setTextSize(17);
-            GradientDrawable btnBg = new GradientDrawable();
-            btnBg.setColor(Color.parseColor("#2A0606"));
-            btnBg.setCornerRadius(36);
-            btnBg.setStroke(3, Color.parseColor("#FF1A1A"));
-            b.setBackground(btnBg);
-            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
-                    LinearLayout.LayoutParams.MATCH_PARENT, 150);
-            lp.setMargins(0, 36, 0, 0);
-            b.setLayoutParams(lp);
-            root.addView(b);
+        root.addView(text("Advanced Settings",28,"#FFFFFF",true));
+        LinearLayout a1=card();a1.addView(text("🔊  Quick Trigger Method        ›",18,"#FFFFFF",false));root.addView(a1);
+        LinearLayout a2=card();a2.addView(text("⚙  Custom Scene        ›",18,"#FFFFFF",false));
+        a2.setOnClickListener(v->showAddScene());root.addView(a2);
+
+        setContentView(page(root));
+    }
+
+    void addSceneCard(LinearLayout root,String title,String desc,boolean selectedCard){
+        LinearLayout c=card();if(selectedCard)c.setBackground(border("#2EE66B"));
+        c.addView(text(title,20,"#FFFFFF",true));
+        c.addView(text(desc,15,"#8FA1AF",false));
+        c.setOnClickListener(v->showScenes());root.addView(c);
+    }
+
+    void showScenes(){
+        LinearLayout root=new LinearLayout(this);
+        TextView back=text("‹  Scene Settings",28,"#FFFFFF",true);
+        back.setOnClickListener(v->showHome());root.addView(back);
+        root.addView(text("Floating Button 1",18,"#8FA1AF",false));
+
+        LinearLayout tabs=new LinearLayout(this);tabs.setPadding(0,25,0,10);
+        String[] names={"All","System","Custom"};
+        for(int i=0;i<names.length;i++){
+            Button t=new Button(this);t.setText(names[i]);t.setTextColor(Color.WHITE);
+            t.setBackground(bg(i==0?"#18C94E":"#1B2A36",25));
+            LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-2,-2);p.setMargins(0,0,18,0);t.setLayoutParams(p);
+            String n=names[i];
+            t.setOnClickListener(v->{if(n.equals("Custom"))showCustom();else showScenes();});
+            tabs.addView(t);
         }
+        root.addView(tabs);
 
-        setContentView(scroll);
-        startPingLoop();
+        String[][] scenes={
+            {"♡  Login and Matchmaking ♛","Simulates a slow network during login, authentication, list loading, and queue entry to test lobby flows."},
+            {"ϟ  Skill Cast Stability ♛","Adds light jitter and slight packet loss to test cast timing, interrupts, and hit feedback consistency."},
+            {"➤  High-Latency Duel ♛","Simulates a high-latency firefight to validate pre-aiming, target tracking, and leading shots."},
+            {"🏃  Movement and Positioning ♛","Simulates moderate latency and obvious jitter to verify movement, mobility skills, and position judgment."},
+            {"≋  Teamfight High Jitter ♛","Simulates heavy jitter and sustained packet loss during teamfights to test combat control and state synchronization."},
+            {"◎  Looting and Angle Holding ♛","Simulates light stutter and fluctuation during tactical rotation to test camera switching, scouting, and angle holding."},
+            {"🏆  Final Circle Stress Test ♛","Simulates extreme late-game latency, jitter, and burst loss to validate stability in chaotic final-circle fights."},
+            {"➤  MOBA Teamfight Combo ♛","Designed to test combo timing, crowd-control chains, and skill feedback during MOBA teamfights."}
+        };
+        for(int i=0;i<scenes.length;i++)addSceneCard(root,scenes[i][0],scenes[i][1],i==0);
+        setContentView(page(root));
     }
 
-    private void startPingLoop() {
-        new Thread(() -> {
-            while (running) {
-                long ms = measurePing();
-                handler.post(() -> pingText.setText(ms < 0 ? "Sin red" : ms + " ms"));
-                try { Thread.sleep(1000); } catch (InterruptedException e) { break; }
-            }
-        }).start();
+    void showCustom(){
+        LinearLayout root=new LinearLayout(this);
+        TextView back=text("‹  Scene Settings",28,"#FFFFFF",true);
+        back.setOnClickListener(v->showHome());root.addView(back);
+        root.addView(text("Floating Button 1",18,"#8FA1AF",false));
+        LinearLayout c=card();
+        TextView t=text("＋\nAdd Custom Scene\nYou haven't created any custom scenes yet.",17,"#B8C4CE",false);
+        t.setGravity(Gravity.CENTER);c.addView(t);
+        c.setOnClickListener(v->showAddScene());root.addView(c);
+        setContentView(page(root));
     }
 
-    private long measurePing() {
-        long start = System.currentTimeMillis();
-        try (Socket socket = new Socket()) {
-            socket.connect(new InetSocketAddress("8.8.8.8", 53), 2000);
-            return System.currentTimeMillis() - start;
-        } catch (Exception e) {
-            return -1;
+    void field(LinearLayout root,String label,String hint){
+        root.addView(text(label,17,"#FFFFFF",false));
+        EditText e=new EditText(this);e.setHint(hint);e.setTextColor(Color.WHITE);
+        e.setHintTextColor(Color.parseColor("#667788"));e.setBackground(bg("#0B1824",20));
+        e.setPadding(30,25,30,25);root.addView(e);
+    }
+
+    void showAddScene(){
+        LinearLayout root=new LinearLayout(this);
+        TextView back=text("‹  Add Scene                         💾",26,"#FFFFFF",true);
+        back.setOnClickListener(v->showScenes());root.addView(back);
+
+        field(root,"* Scene Name","Enter scene name");
+        field(root,"Description","Please enter the description of the current scene  0/80");
+
+        String[][] groups={
+            {"🌐 Bandwidth","Uplink Bandwidth (kbps)","Downlink Bandwidth (kbps)"},
+            {"⇄ Latency","Uplink Latency (ms)","Downlink Latency (ms)"},
+            {"≋ Jitter","Uplink Jitter (ms)","Downlink Jitter (ms)"},
+            {"% Random Packet Loss","Uplink Random Packet Loss (0-100) %","Downlink Random Packet Loss (0-100) %"},
+            {"↑ Uplink Continuous Loss","Uplink Continuous Loss (Drop) ms","Uplink Continuous Loss (Release) ms"},
+            {"↓ Downlink Continuous Loss","Downlink Continuous Loss (Drop) ms","Downlink Continuous Loss (Release) ms"}
+        };
+        for(String[] g:groups){
+            LinearLayout c=card();c.addView(text(g[0]+"  ⓘ                         ⌄",19,"#FFFFFF",true));
+            root.addView(c);field(root,g[1],"0");field(root,g[2],"0");
         }
-    }
-
-    @Override
-    protected void onDestroy() {
-        running = false;
-        super.onDestroy();
+        field(root,"Network Control Protocol","ALL  ⌄");
+        Button save=greenBtn("Save");
+        save.setOnClickListener(v->{Toast.makeText(this,"Scene saved",Toast.LENGTH_SHORT).show();showScenes();});
+        root.addView(save);
+        setContentView(page(root));
     }
 }
