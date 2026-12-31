@@ -67,12 +67,16 @@ public class PingVpnService extends VpnService{
  }
  public int onStartCommand(Intent intent,int flags,int startId){
   if(intent!=null&&intent.getBooleanExtra("stop",false)){stopVpn();return START_NOT_STICKY;}
-  if(intent!=null&&intent.getBooleanExtra("reload",false)){loadVals();return START_STICKY;}
+  if(intent!=null&&intent.getBooleanExtra("reload",false)){
+   if(!running){stopSelf();return START_NOT_STICKY;}
+   loadVals();return START_STICKY;}
   if(intent!=null&&intent.hasExtra("active")){
+   if(!running){active=false;stopSelf();return START_NOT_STICKY;}
    active=intent.getBooleanExtra("active",false);
    if(active){loadVals();startAt=System.currentTimeMillis();nextUpAt=0;nextDownAt=0;}
    return START_STICKY;}
   if(running){loadVals();return START_STICKY;}
+  active=false;
   loadVals();startAt=System.currentTimeMillis();nextUpAt=0;nextDownAt=0;
   Builder b=new Builder();
   b.setSession("JOANNKA PING");
