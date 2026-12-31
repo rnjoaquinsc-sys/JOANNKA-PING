@@ -116,6 +116,11 @@ public class MainActivity extends Activity{
   LinearLayout gcHead=row();gcHead.setPadding(0,dp(10),0,dp(10));
   TextView gc=one("Game Control",21,"#FFFFFF");gc.setLayoutParams(new LinearLayout.LayoutParams(0,-2,1));
   gcHead.addView(gc);status=one("● Stopped",15,"#FF5252");gcHead.addView(status);root.addView(gcHead);
+  status.setOnClickListener(v->{
+   String log=sp.getString("debugLog","sin datos");
+   new AlertDialog.Builder(this).setTitle("Registro")
+    .setMessage(log).setPositiveButton("OK",null).show();
+  });
   LinearLayout startCard=card();
   Button start=new Button(this);start.setText("Start Network Simulation");start.setTextSize(17);
   start.setSingleLine(true);start.setTextColor(Color.WHITE);start.setAllCaps(false);
