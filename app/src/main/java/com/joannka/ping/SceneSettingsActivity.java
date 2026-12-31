@@ -34,17 +34,17 @@ public class SceneSettingsActivity extends Activity{
   catch(Exception e){return new JSONArray();}
  }
  LinearLayout sceneCard(String icon,String name,String desc,boolean sel,Runnable click,Runnable dotsClick){
-  LinearLayout c=col();c.setBackground(bd("#121E29",16,sel?"#00E676":"#263645"));
+  LinearLayout c=col();c.setBackground(bd("#121E29",16,sel?"#FF073A":"#263645"));
   c.setPadding(dp(14),dp(14),dp(14),dp(14));
   LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,-2);p.setMargins(0,0,0,dp(12));
   c.setLayoutParams(p);
   LinearLayout r=row();
   TextView ic=t(icon,18,"#FFFFFF");ic.setGravity(Gravity.CENTER);
-  ic.setBackground(bg(sel?"#00C853":"#2A3947",10));
+  ic.setBackground(bg(sel?"#FF073A":"#2A3947",10));
   ic.setLayoutParams(new LinearLayout.LayoutParams(dp(48),dp(48)));r.addView(ic);
   TextView n=t(name+"  ♛",18,"#E8F1F8");n.setPadding(dp(12),0,0,0);
   n.setLayoutParams(new LinearLayout.LayoutParams(0,-2,1));r.addView(n);
-  if(sel)r.addView(t("✓",18,"#00E676"));
+  if(sel)r.addView(t("✓",18,"#FF073A"));
   TextView dots=t("⋮",24,"#B9CBD8");dots.setGravity(Gravity.CENTER);
   dots.setPadding(dp(10),dp(6),dp(4),dp(6));
   dots.setOnClickListener(v->dotsClick.run());r.addView(dots);c.addView(r);
@@ -68,7 +68,7 @@ public class SceneSettingsActivity extends Activity{
   for(int i=0;i<3;i++){final int idx=i;
    TextView v=t(names[i],16,tab==i?"#FFFFFF":"#B9CBD8");v.setGravity(Gravity.CENTER);
    v.setPadding(dp(18),dp(8),dp(18),dp(8));
-   v.setBackground(bd(tab==i?"#00D65F":"#141E28",9,tab==i?"#00D65F":"#33424F"));
+   v.setBackground(bd(tab==i?"#FF073A":"#141E28",9,tab==i?"#FF073A":"#33424F"));
    LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-2,-2);p.setMargins(0,0,dp(10),0);
    v.setLayoutParams(p);v.setOnClickListener(x->{tab=idx;showList();});tabs.addView(v);
   }
@@ -197,7 +197,7 @@ public class SceneSettingsActivity extends Activity{
   for(int i=0;i<4;i++)if(protos[i].equals(proto))protocol.setSelection(i);
   Button save=new Button(this);save.setText("Save");save.setTextSize(18);
   save.setTextColor(Color.WHITE);save.setAllCaps(false);
-  save.setBackground(bg("#00D65F",12));save.setPadding(0,dp(14),0,dp(14));
+  save.setBackground(bg("#FF073A",12));save.setPadding(0,dp(14),0,dp(14));
   save.setOnClickListener(v->{
    String n=name.getText().toString().trim();
    if(n.isEmpty()){Toast.makeText(this,"Enter scene name",Toast.LENGTH_SHORT).show();return;}
