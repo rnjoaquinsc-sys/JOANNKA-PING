@@ -2,7 +2,7 @@ package com.joannka.ping;
 import android.app.*;import android.content.*;import android.graphics.*;import android.graphics.drawable.*;import android.os.*;import android.view.*;import android.widget.*;
 public class FloatSettingsActivity extends Activity{
  SharedPreferences sp;LinearLayout root,content;TextView preview;int btn=1,tab=0;
- String[] colors={"#0A0F14","#FFFFFF","#00E676","#039BE5","#E53935","#FFB74D","#AB47BC","#26A69A"};
+ String[] colors={"#0A0F14","#FFFFFF","#FF073A","#039BE5","#E53935","#FFB74D","#AB47BC","#26A69A"};
  int dp(int v){return(int)(v*getResources().getDisplayMetrics().density);}
  GradientDrawable bg(String c,int r){GradientDrawable g=new GradientDrawable();g.setColor(Color.parseColor(c));g.setCornerRadius(dp(r));return g;}
  GradientDrawable bd(String c,int r,String s){GradientDrawable g=bg(c,r);g.setStroke(dp(1),Color.parseColor(s));return g;}
@@ -38,8 +38,8 @@ public class FloatSettingsActivity extends Activity{
   LinearLayout r=row();
   for(String val:vals){
    boolean sel=sp.getString(key,def).equals(val);
-   TextView v=t(val,18,sel?"#00E676":"#B9CBD8");v.setGravity(Gravity.CENTER);
-   v.setBackground(bd("#0A1622",10,sel?"#00E676":"#263645"));
+   TextView v=t(val,18,sel?"#FF073A":"#B9CBD8");v.setGravity(Gravity.CENTER);
+   v.setBackground(bd("#0A1622",10,sel?"#FF073A":"#263645"));
    LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,dp(52),1);
    p.setMargins(0,0,dp(8),0);v.setLayoutParams(p);
    v.setOnClickListener(x->{sp.edit().putString(key,val).apply();show();});
@@ -51,8 +51,8 @@ public class FloatSettingsActivity extends Activity{
   LinearLayout r=row();
   for(String col:colors){
    boolean sel=sp.getString(key,def).equals(col);
-   TextView v=t(sel?"✓":"",16,"#00E676");v.setGravity(Gravity.CENTER);
-   GradientDrawable g=bg(col,24);g.setStroke(dp(sel?3:1),Color.parseColor(sel?"#00E676":"#63798C"));
+   TextView v=t(sel?"✓":"",16,"#FF073A");v.setGravity(Gravity.CENTER);
+   GradientDrawable g=bg(col,24);g.setStroke(dp(sel?3:1),Color.parseColor(sel?"#FF073A":"#63798C"));
    v.setBackground(g);
    LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(dp(40),dp(40));
    p.setMargins(0,0,dp(8),0);v.setLayoutParams(p);
@@ -88,8 +88,8 @@ public class FloatSettingsActivity extends Activity{
    LinearLayout r=row();String[] shapes={"■","▢","●","⬟"};
    for(int i=0;i<4;i++){final int idx=i;
     boolean sel=sp.getInt("shape",2)==i;
-    TextView v=t(shapes[i],20,sel?"#00E676":"#63798C");v.setGravity(Gravity.CENTER);
-    v.setBackground(bd("#0A1622",10,sel?"#00E676":"#263645"));
+    TextView v=t(shapes[i],20,sel?"#FF073A":"#63798C");v.setGravity(Gravity.CENTER);
+    v.setBackground(bd("#0A1622",10,sel?"#FF073A":"#263645"));
     LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,dp(56),1);
     p.setMargins(0,0,dp(8),0);v.setLayoutParams(p);
     v.setOnClickListener(x->{sp.edit().putInt("shape",idx).apply();show();});
@@ -119,9 +119,9 @@ public class FloatSettingsActivity extends Activity{
     for(int cix=0;cix<5;cix++){
      String ic=icons[r*5+cix];
      boolean sel=cur.equals(ic);
-     TextView v=t(ic,ic.length()>2?13:24,sel?"#00E676":"#2E7D5B");
+     TextView v=t(ic,ic.length()>2?13:24,sel?"#FF073A":"#FF4D6D");
      v.setGravity(Gravity.CENTER);v.setSingleLine(true);
-     v.setBackground(bd("#0A1622",10,sel?"#00E676":"#263645"));
+     v.setBackground(bd("#0A1622",10,sel?"#FF073A":"#263645"));
      LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,dp(64),1);
      p.setMargins(0,0,dp(8),dp(8));v.setLayoutParams(p);
      v.setOnClickListener(x->{sp.edit().putString("playIcon",ic).apply();show();});
@@ -168,8 +168,8 @@ public class FloatSettingsActivity extends Activity{
   lbl.setLayoutParams(new LinearLayout.LayoutParams(0,-2,1));sel.addView(lbl);
   for(int i=1;i<=4;i++){final int idx=i;
    boolean on=btn==i;
-   TextView n=t(""+i,19,on?"#00E676":"#63798C");n.setGravity(Gravity.CENTER);
-   n.setBackground(bd("#06121C",24,on?"#00E676":"#33424F"));
+   TextView n=t(""+i,19,on?"#FF073A":"#63798C");n.setGravity(Gravity.CENTER);
+   n.setBackground(bd("#06121C",24,on?"#FF073A":"#33424F"));
    LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(dp(48),dp(48));
    p.setMargins(dp(6),0,0,0);n.setLayoutParams(p);
    n.setOnClickListener(v->{
@@ -189,7 +189,7 @@ public class FloatSettingsActivity extends Activity{
    TextView v=t(names[i],15,on?"#FFFFFF":"#B9CBD8");v.setGravity(Gravity.CENTER);
    v.setSingleLine(true);
    v.setPadding(dp(10),dp(10),dp(10),dp(10));
-   v.setBackground(bd(on?"#00D65F":"#141E28",10,on?"#00D65F":"#33424F"));
+   v.setBackground(bd(on?"#FF073A":"#141E28",10,on?"#FF073A":"#33424F"));
    LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,-2,1);
    p.setMargins(0,0,dp(8),dp(12));v.setLayoutParams(p);
    v.setOnClickListener(x->{
