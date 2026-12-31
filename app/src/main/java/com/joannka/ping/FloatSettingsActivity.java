@@ -181,10 +181,6 @@ public class FloatSettingsActivity extends Activity{
   root.addView(sel);
   LinearLayout prev=row();prev.setGravity(Gravity.CENTER);prev.setPadding(0,dp(14),0,dp(14));
   preview=t("▶",28,"#FFFFFF");preview.setGravity(Gravity.CENTER);prev.addView(preview);
-  TextView wand=t("🪄",44,"#FFFFFF");wand.setGravity(Gravity.CENTER);
-  wand.setBackground(bd("#0A0F14",70,"#FFFFFF"));
-  LinearLayout.LayoutParams wp=new LinearLayout.LayoutParams(dp(140),dp(140));
-  wp.setMargins(dp(24),0,0,0);wand.setLayoutParams(wp);prev.addView(wand);
   root.addView(prev);
   LinearLayout tabs=row();
   String[] names={"Design","Display","Interaction"};
