@@ -1,190 +1,91 @@
 package com.joannka.ping;
+import android.app.*;import android.content.*;import android.graphics.*;import android.graphics.drawable.*;import android.net.Uri;import android.os.*;import android.provider.Settings;import android.view.*;import android.widget.*;
+public class MainActivity extends Activity{
+ int dp(int v){return(int)(v*getResources().getDisplayMetrics().density);}
+ GradientDrawable bg(String c,int r){GradientDrawable g=new GradientDrawable();g.setColor(Color.parseColor(c));g.setCornerRadius(dp(r));return g;}
+ GradientDrawable bd(String c,int r,String s){GradientDrawable g=bg(c,r);g.setStroke(dp(1),Color.parseColor(s));return g;}
+ TextView t(String s,int z,String c){TextView v=new TextView(this);v.setText(s);v.setTextSize(z);v.setTextColor(Color.parseColor(c));return v;}
+ LinearLayout col(){LinearLayout l=new LinearLayout(this);l.setOrientation(LinearLayout.VERTICAL);return l;}
+ LinearLayout row(){LinearLayout l=new LinearLayout(this);l.setOrientation(LinearLayout.HORIZONTAL);l.setGravity(Gravity.CENTER_VERTICAL);return l;}
+ LinearLayout card(){LinearLayout l=col();l.setBackground(bd("#1B2733",18,"#33424F"));l.setPadding(dp(16),dp(16),dp(16),dp(16));
+  LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,-2);p.setMargins(0,0,0,dp(14));l.setLayoutParams(p);return l;}
+ TextView icon(String s,boolean on){TextView v=t(s,22,on?"#FFFFFF":"#7E93A6");v.setGravity(Gravity.CENTER);
+  v.setBackground(bg(on?"#00C853":"#2A3947",12));v.setLayoutParams(new LinearLayout.LayoutParams(dp(52),dp(52)));return v;}
 
-import android.app.*;
-import android.content.Intent;
-import android.graphics.Color;
-import android.graphics.drawable.GradientDrawable;
-import android.net.Uri;
-import android.os.*;
-import android.provider.Settings;
-import android.view.*;
-import android.widget.*;
-import java.io.*;
-import java.net.*;
-import java.util.*;
+ protected void onCreate(Bundle b){super.onCreate(b);
+  ScrollView sc=new ScrollView(this);sc.setBackgroundColor(Color.parseColor("#08131D"));
+  LinearLayout root=col();root.setPadding(dp(16),dp(14),dp(16),dp(30));sc.addView(root);
 
-public class MainActivity extends Activity {
-    TextView status, pingText, jitterText, serverText, ipText, regionText;
-    LinearLayout root;
-    Handler handler = new Handler(Looper.getMainLooper());
-    boolean running = false;
-    List<Integer> pings = new ArrayList<>();
+  LinearLayout head=row();
+  TextView menu=t("☰",22,"#B9CBD8");menu.setGravity(Gravity.CENTER);menu.setBackground(bg("#263645",30));
+  menu.setLayoutParams(new LinearLayout.LayoutParams(dp(52),dp(52)));head.addView(menu);
+  TextView logo=t("⚡ Game",25,"#FFFFFF");logo.setGravity(Gravity.RIGHT);
+  logo.setLayoutParams(new LinearLayout.LayoutParams(0,-2,1));head.addView(logo);
+  head.addView(t("Ping",25,"#00E676"));
+  TextView crown=t("♛",26,"#3A2A00");crown.setGravity(Gravity.CENTER);crown.setBackground(bg("#FFB74D",30));
+  LinearLayout.LayoutParams cp=new LinearLayout.LayoutParams(dp(52),dp(52));cp.setMargins(dp(55),0,0,0);
+  crown.setLayoutParams(cp);head.addView(crown);root.addView(head);
 
-    GradientDrawable round(String c, int r) {
-        GradientDrawable g = new GradientDrawable();
-        g.setColor(Color.parseColor(c));
-        g.setCornerRadius(r);
-        return g;
-    }
+  LinearLayout startCard=card();
+  LinearLayout.LayoutParams sp=(LinearLayout.LayoutParams)startCard.getLayoutParams();sp.setMargins(0,dp(22),0,dp(22));
+  Button start=new Button(this);start.setText("Start Network Simulation");start.setTextSize(21);
+  start.setTextColor(Color.WHITE);start.setAllCaps(false);start.setBackground(bg("#00D65F",14));
+  start.setPadding(0,dp(16),0,dp(16));startCard.addView(start);
+  TextView note=t("Simulation is active only while enabled, can be ended anytime without affecting account security",16,"#63798C");
+  note.setPadding(0,dp(14),0,0);startCard.addView(note);root.addView(startCard);
 
-    TextView text(String s, int size, String color, boolean bold) {
-        TextView t = new TextView(this);
-        t.setText(s);
-        t.setTextSize(size);
-        t.setTextColor(Color.parseColor(color));
-        if (bold) t.setTypeface(null, android.graphics.Typeface.BOLD);
-        t.setPadding(20, 12, 20, 12);
-        return t;
-    }
+  TextView gs=t("Game Scenes",27,"#FFFFFF");gs.setPadding(0,0,0,dp(14));root.addView(gs);
 
-    LinearLayout card() {
-        LinearLayout l = new LinearLayout(this);
-        l.setOrientation(LinearLayout.VERTICAL);
-        l.setBackground(round("#14202B", 35));
-        LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(
-            LinearLayout.LayoutParams.MATCH_PARENT,
-            LinearLayout.LayoutParams.WRAP_CONTENT);
-        p.setMargins(0, 0, 0, 25);
-        l.setLayoutParams(p);
-        l.setPadding(20, 20, 20, 20);
-        return l;
-    }
+  String[][] scenes={{"♡","Login and Matchmaking","Simulates a slow network"},
+                     {"⚡","Skill Cast Stability","Adds light jitter and delay"},
+                     {"➤","High-Latency Duel","Simulates a high-latency duel"},
+                     {"◎","Movement and Positioning","Simulates unstable movement"}};
+  LinearLayout[] cards=new LinearLayout[scenes.length];
+  for(int i=0;i<scenes.length;i++){
+   LinearLayout c=card();cards[i]=c;LinearLayout r=row();r.addView(icon(scenes[i][0],i==0));
+   LinearLayout tx=col();tx.setPadding(dp(14),0,0,0);tx.setLayoutParams(new LinearLayout.LayoutParams(0,-2,1));
+   tx.addView(t(scenes[i][1]+"  ♛",20,"#E8F1F8"));tx.addView(t(scenes[i][2],16,"#63798C"));r.addView(tx);
+   r.addView(t("⋮",24,"#63798C"));c.addView(r);
+   final int idx=i;
+   c.setOnClickListener(v->{for(int j=0;j<cards.length;j++)
+     cards[j].setBackground(bd(j==idx?"#0E2A22":"#1B2733",18,j==idx?"#00E676":"#33424F"));});
+   if(i==0)c.setBackground(bd("#0E2A22",18,"#00E676"));
+   root.addView(c);
+  }
 
-    protected void onCreate(Bundle b) {
-        super.onCreate(b);
-        ScrollView scroll = new ScrollView(this);
-        scroll.setBackgroundColor(Color.parseColor("#0B141D"));
-        root = new LinearLayout(this);
-        root.setOrientation(LinearLayout.VERTICAL);
-        root.setPadding(35, 45, 35, 35);
-        scroll.addView(root);
+  TextView more=t("More Scenes",20,"#D7E6F0");more.setGravity(Gravity.CENTER);
+  more.setBackground(bd("#1B2733",18,"#33424F"));more.setPadding(0,dp(18),0,dp(18));root.addView(more);
 
-        TextView title = text("JOANNKA PING", 30, "#18C94E", true);
-        title.setGravity(Gravity.CENTER);
-        root.addView(title);
-        TextView sub = text("FREE FIRE LATAM", 15, "#8FA6B5", false);
-        sub.setGravity(Gravity.CENTER);
-        root.addView(sub);
+  TextView fw=t("Floating Window",27,"#FFFFFF");fw.setPadding(0,dp(26),0,dp(14));root.addView(fw);
+  LinearLayout fc=card();LinearLayout fr=row();fr.addView(icon("◉",false));
+  TextView ft=t("Floating Style\nSetting",20,"#E8F1F8");ft.setPadding(dp(14),0,0,0);
+  ft.setLayoutParams(new LinearLayout.LayoutParams(0,-2,1));fr.addView(ft);
+  TextView sq=t("■",20,"#00E676");sq.setGravity(Gravity.CENTER);sq.setBackground(bd("#0E2A22",10,"#00E676"));
+  sq.setLayoutParams(new LinearLayout.LayoutParams(dp(42),dp(42)));fr.addView(sq);
+  fr.addView(t("  ›",26,"#7E93A6"));fc.addView(fr);root.addView(fc);
+  fc.setOnClickListener(v->{
+   if(!Settings.canDrawOverlays(this))
+    startActivity(new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION,Uri.parse("package:"+getPackageName())));
+   else startService(new Intent(this,FloatingService.class));
+  });
 
-        LinearLayout main = card();
-        status = text("● LISTO PARA MEDIR", 16, "#FFC107", true);
-        status.setGravity(Gravity.CENTER);
-        main.addView(status);
+  TextView adv=t("Advanced Settings",27,"#FFFFFF");adv.setPadding(0,dp(12),0,dp(14));root.addView(adv);
+  LinearLayout ac=card();
+  String[][] advs={{"🔊","Quick Trigger Method"},{"⚙","Custom Scene"}};
+  for(String[] a:advs){LinearLayout r=row();r.setPadding(0,dp(8),0,dp(8));r.addView(icon(a[0],false));
+   TextView tx=t(a[1],20,"#E8F1F8");tx.setPadding(dp(14),0,0,0);
+   tx.setLayoutParams(new LinearLayout.LayoutParams(0,-2,1));r.addView(tx);
+   r.addView(t("›",26,"#7E93A6"));ac.addView(r);}
+  root.addView(ac);
 
-        pingText = text("-- ms", 58, "#FFFFFF", true);
-        pingText.setGravity(Gravity.CENTER);
-        main.addView(pingText);
+  final boolean[] on={false};
+  start.setOnClickListener(v->{on[0]=!on[0];
+   start.setText(on[0]?"Stop Network Simulation":"Start Network Simulation");
+   start.setBackground(bg(on[0]?"#E53935":"#00D65F",14));
+   if(on[0]&&Settings.canDrawOverlays(this))startService(new Intent(this,FloatingService.class));
+   if(!on[0])stopService(new Intent(this,FloatingService.class));
+  });
 
-        jitterText = text("Jitter: --    Pérdida: --", 16, "#8FA6B5", false);
-        jitterText.setGravity(Gravity.CENTER);
-        main.addView(jitterText);
-        root.addView(main);
-
-        LinearLayout info = card();
-        serverText = text("Servidor:  freefiremobile.com", 16, "#FFFFFF", false);
-        ipText = text("IP:  --", 16, "#FFFFFF", false);
-        regionText = text("Región:  Detectando...", 16, "#FFFFFF", false);
-        info.addView(serverText);
-        info.addView(ipText);
-        info.addView(regionText);
-        root.addView(info);
-
-        Button start = new Button(this);
-        start.setText("▶  INICIAR MEDICIÓN");
-        start.setTextSize(19);
-        start.setTextColor(Color.WHITE);
-        start.setBackground(round("#18C94E", 45));
-        start.setPadding(20, 35, 20, 35);
-        root.addView(start);
-
-        TextView space = text("", 10, "#FFFFFF", false);
-        root.addView(space);
-
-        LinearLayout fw = card();
-        fw.addView(text("◎  Floating Style Setting        ›", 19, "#FFFFFF", false));
-        fw.setOnClickListener(v -> {
-            if (!Settings.canDrawOverlays(this)) {
-                startActivity(new Intent(
-                    Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
-                    Uri.parse("package:" + getPackageName())));
-                Toast.makeText(this,
-                    "Activa Permitir mostrar encima y regresa",
-                    Toast.LENGTH_LONG).show();
-            } else {
-                startService(new Intent(this, FloatingService.class));
-                Toast.makeText(this,
-                    "Botón flotante activado",
-                    Toast.LENGTH_SHORT).show();
-            }
-        });
-        root.addView(fw);
-
-        LinearLayout scenes = card();
-        scenes.addView(text("Escenas", 20, "#FFFFFF", true));
-        scenes.addView(text("Login and Matchmaking", 16, "#C7D5DE", false));
-        scenes.addView(text("Skill Cast Stability", 16, "#C7D5DE", false));
-        scenes.addView(text("High-Latency Duel", 16, "#C7D5DE", false));
-        scenes.addView(text("Movement and Positioning", 16, "#C7D5DE", false));
-        root.addView(scenes);
-
-        start.setOnClickListener(v -> {
-            if (running) {
-                running = false;
-                start.setText("▶  INICIAR MEDICIÓN");
-                status.setText("● DETENIDO");
-                status.setTextColor(Color.parseColor("#FFC107"));
-            } else {
-                running = true;
-                pings.clear();
-                start.setText("■  DETENER");
-                status.setText("● MIDIENDO...");
-                status.setTextColor(Color.parseColor("#18C94E"));
-                measure();
-            }
-        });
-
-        setContentView(scroll);
-    }
-
-    void measure() {
-        if (!running) return;
-        new Thread(() -> {
-            try {
-                InetAddress addr = InetAddress.getByName("freefiremobile.com");
-                String ip = addr.getHostAddress();
-                long t0 = System.nanoTime();
-                Socket s = new Socket();
-                s.connect(new InetSocketAddress(addr, 443), 3000);
-                long ms = (System.nanoTime() - t0) / 1000000;
-                s.close();
-                pings.add((int) ms);
-                if (pings.size() > 20) pings.remove(0);
-
-                int min = Collections.min(pings);
-                int max = Collections.max(pings);
-                int jitter = max - min;
-                String quality = ms < 80 ? "EXCELENTE" :
-                                 ms < 130 ? "BUENO" :
-                                 ms < 200 ? "REGULAR" : "ALTO";
-
-                handler.post(() -> {
-                    pingText.setText(ms + " ms");
-                    pingText.setTextColor(Color.parseColor(
-                        ms < 130 ? "#18C94E" :
-                        ms < 200 ? "#FFC107" : "#FF5252"));
-                    status.setText("● " + quality);
-                    jitterText.setText("Jitter: " + jitter + " ms    Min: " + min + "    Max: " + max);
-                    ipText.setText("IP:  " + ip);
-                    regionText.setText("Región:  LATAM / Garena");
-                });
-            } catch (Exception e) {
-                handler.post(() -> {
-                    pingText.setText("-- ms");
-                    status.setText("● SIN CONEXIÓN");
-                    status.setTextColor(Color.parseColor("#FF5252"));
-                });
-            }
-            handler.postDelayed(this::measure, 1000);
-        }).start();
-    }
+  setContentView(sc);
+ }
 }
