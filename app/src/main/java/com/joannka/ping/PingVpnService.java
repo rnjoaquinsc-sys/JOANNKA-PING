@@ -158,6 +158,16 @@ public class PingVpnService extends VpnService{
   if(protocol==17)handleUdp(p,off,srcIp,dstIp,ver);
   else if(protocol==6)handleTcp(p,off,srcIp,dstIp,ver);
  }
+ byte[] normalizeIp(byte[] ip,int ver){
+  if(ver==4&&ip.length==16)return Arrays.copyOfRange(ip,12,16);
+  if(ver==6&&ip.length==4){
+   byte[] out=new byte[16];
+   out[10]=(byte)0xFF;out[11]=(byte)0xFF;
+   System.arraycopy(ip,0,out,12,4);
+   return out;
+  }
+  return ip;
+ }
  void handleUdp(byte[] p,int ihl,byte[] srcIp,byte[] dstIp,int ver){
   if(p.length<ihl+8)return;
   int srcPort=((p[ihl]&0xFF)<<8)|(p[ihl+1]&0xFF);
@@ -173,7 +183,10 @@ public class PingVpnService extends VpnService{
     synchronized(sockets){
      sock=sockets.get(key);
      if(sock==null||sock.isClosed()){
-      sock=new DatagramSocket();protect(sock);
+      sock=new DatagramSocket(null);
+      sock.bind(new InetSocketAddress(
+       InetAddress.getByName(ver==6?"::":"0.0.0.0"),0));
+      protect(sock);
       sockets.put(key,sock);
       final DatagramSocket fs=sock;final byte[] cip=srcIp.clone();
       pool.execute(()->receiveLoop(fs,cip,srcPort,key,ver));
@@ -195,7 +208,8 @@ public class PingVpnService extends VpnService{
     sock.receive(dp);
     if(lost(false))continue;
     byte[] data=Arrays.copyOf(dp.getData(),dp.getLength());
-    byte[] fromIp=dp.getAddress().getAddress();int fromPort=dp.getPort();
+    byte[] fromIp=normalizeIp(dp.getAddress().getAddress(),ver);
+    int fromPort=dp.getPort();
     long wait=delayMs(false)+throttle(false,data.length);
     pool.execute(()->{
      try{
