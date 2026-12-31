@@ -59,12 +59,16 @@ public class FloatingService extends Service{
    if(v!=null)v.vibrate(60);
   }
  }
+ void setLag(boolean on){
+  Intent i=new Intent(this,PingVpnService.class);
+  i.putExtra("active",on);startService(i);
+ }
  void stopCount(Bubble b){
-  b.counting=false;handler.removeCallbacks(b.tick);
+  b.counting=false;handler.removeCallbacks(b.tick);setLag(false);
   refreshBubble(b);vibrate(b,"Vibrate on Stop");
  }
  void startCount(Bubble b){
-  b.counting=true;b.frac=1;b.startTime=System.currentTimeMillis();
+  b.counting=true;b.frac=1;b.startTime=System.currentTimeMillis();setLag(true);
   b.view.setTypeface(null,Typeface.BOLD);refreshBubble(b);vibrate(b,"Vibrate on Start");
   handler.removeCallbacks(b.tick);handler.post(b.tick);
  }
@@ -149,6 +153,15 @@ public class FloatingService extends Service{
     name.setLayoutParams(new LinearLayout.LayoutParams(0,-2,1));r.addView(name);
     c.addView(r);
     TextView desc=t(ds,15,"#63798C");desc.setPadding(dp(42),0,0,0);c.addView(desc);
+    final JSONObject fo=o;
+    c.setOnClickListener(v->{
+     String vals=fo.optString("vals","");
+     if(!vals.isEmpty()){
+      sp.edit().putString("activeVals",vals).apply();
+      Intent reload=new Intent(this,PingVpnService.class);
+      reload.putExtra("reload",true);startService(reload);
+     }
+    });
     body.addView(c);
    }catch(Exception e){}
   }
@@ -195,8 +208,9 @@ public class FloatingService extends Service{
    {"♡","Login an...","Simulates a slow ..."},
    {"⚡","Skill Cas...","Adds light jitter and..."}};
   String[][] scenes=filter==1?system:all;
-  for(int i=0;i<scenes.length;i++){final int idx=i;
-   boolean sel=i==selectedScene;
+  int[] order=filter==1?new int[]{4,5,6,7,0,1}:new int[]{0,1,2,3,4,5,6,7};
+  for(int i=0;i<scenes.length;i++){final int idx=order[i];
+   boolean sel=idx==selectedScene;
    LinearLayout c=col();c.setBackground(bd("#121E29",12,sel?"#FF073A":"#263645"));
    c.setPadding(dp(10),dp(8),dp(10),dp(8));
    LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,-2);p.setMargins(0,0,0,dp(8));
@@ -210,7 +224,13 @@ public class FloatingService extends Service{
    if(sel)r.addView(t("✓",16,"#FF073A"));
    c.addView(r);
    TextView desc=t(scenes[i][2],15,"#63798C");desc.setPadding(dp(42),0,0,0);c.addView(desc);
-   c.setOnClickListener(v->{selectedScene=idx;scenesTab(filter);});
+   c.setOnClickListener(v->{
+    selectedScene=idx;
+    sp.edit().putInt("selectedScene",idx).putString("activeVals","").apply();
+    Intent reload=new Intent(this,PingVpnService.class);
+    reload.putExtra("reload",true);startService(reload);
+    scenesTab(filter);
+   });
    body.addView(c);
   }
   if(filter==0)addCustomCards();
@@ -337,6 +357,7 @@ public class FloatingService extends Service{
  }
  public int onStartCommand(Intent intent,int flags,int startId){
   sp=getSharedPreferences("float",MODE_PRIVATE);
+  selectedScene=sp.getInt("selectedScene",0);
   boolean add=intent!=null&&intent.getBooleanExtra("add",false);
   if(wm==null){
    wm=(WindowManager)getSystemService(WINDOW_SERVICE);
@@ -349,6 +370,7 @@ public class FloatingService extends Service{
   return START_STICKY;
  }
  public void onDestroy(){
+  setLag(false);
   for(Bubble b:bubbles){handler.removeCallbacks(b.tick);wm.removeView(b.view);}
   bubbles.clear();
   if(box!=null)wm.removeView(box);box=null;wm=null;super.onDestroy();
