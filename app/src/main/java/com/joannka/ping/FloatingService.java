@@ -5,7 +5,7 @@ public class FloatingService extends Service{
  WindowManager wm;LinearLayout body,box;boolean open=false,locked=false;
  Handler handler=new Handler(Looper.getMainLooper());
  double duration=2.0;boolean runUntil=false;int selectedScene=0;
- SharedPreferences sp;List<Bubble> bubbles=new ArrayList<>();
+ SharedPreferences sp;List<Bubble> bubbles=new ArrayList<>();Bubble panelOwner=null;
  class Bubble{
   TextView view;WindowManager.LayoutParams p;SharedPreferences sp;
   boolean counting=false;long startTime;double frac=1;Runnable tick;
@@ -111,9 +111,11 @@ public class FloatingService extends Service{
      b.p.x=sx+dx;b.p.y=sy+dy;wm.updateViewLayout(b.view,b.p);return true;}
     if(e.getAction()==MotionEvent.ACTION_UP&&!moved){
      if(System.currentTimeMillis()-downAt>500){
-      open=!open;box.setVisibility(open?View.VISIBLE:View.GONE);
+      open=true;panelOwner=b;
+      for(Bubble bb:bubbles)bb.view.setVisibility(View.GONE);
+      box.setVisibility(View.VISIBLE);
       WindowManager.LayoutParams bp=(WindowManager.LayoutParams)box.getLayoutParams();
-      bp.x=Math.max(0,b.p.x-dp(100));bp.y=b.p.y+b.p.height+dp(8);
+      bp.x=Math.max(0,b.p.x-dp(100));bp.y=Math.max(0,b.p.y-dp(20));
       wm.updateViewLayout(box,bp);
      }else if(b.counting)stopCount(b);
      else startCount(b);
@@ -263,6 +265,21 @@ public class FloatingService extends Service{
    tx.setLayoutParams(new LinearLayout.LayoutParams(0,-2,1));r.addView(tx);
    Switch sw=new Switch(this);sw.setChecked(true);r.addView(sw);body.addView(r);}
  }
+ void dragPanel(View v){
+  v.setOnTouchListener(new View.OnTouchListener(){
+   int sx,sy;float tx,ty;
+   public boolean onTouch(View view,MotionEvent e){
+    WindowManager.LayoutParams bp=(WindowManager.LayoutParams)box.getLayoutParams();
+    if(e.getAction()==MotionEvent.ACTION_DOWN){
+     sx=bp.x;sy=bp.y;tx=e.getRawX();ty=e.getRawY();return true;}
+    if(e.getAction()==MotionEvent.ACTION_MOVE){
+     bp.x=sx+(int)(e.getRawX()-tx);
+     bp.y=sy+(int)(e.getRawY()-ty);
+     wm.updateViewLayout(box,bp);return true;}
+    return true;
+   }
+  });
+ }
  void makeBox(){
   box=col();box.setBackground(bd("#F20A1622",18,"#263645"));
   box.setPadding(dp(14),dp(12),dp(14),dp(12));box.setVisibility(View.GONE);
@@ -271,8 +288,17 @@ public class FloatingService extends Service{
   TextView logo2=t("Ping",18,"#FF073A");
   logo2.setLayoutParams(new LinearLayout.LayoutParams(0,-2,1));head.addView(logo2);
   TextView collapse=t("☰◂",17,"#FFFFFF");
-  collapse.setOnClickListener(v->{open=false;box.setVisibility(View.GONE);});
-  head.addView(collapse);box.addView(head);
+  collapse.setOnClickListener(v->{
+   open=false;box.setVisibility(View.GONE);
+   WindowManager.LayoutParams bp=(WindowManager.LayoutParams)box.getLayoutParams();
+   if(panelOwner!=null){
+    panelOwner.p.x=Math.max(0,bp.x+dp(100));
+    panelOwner.p.y=Math.max(0,bp.y);
+    wm.updateViewLayout(panelOwner.view,panelOwner.p);
+   }
+   for(Bubble bb:bubbles)bb.view.setVisibility(View.VISIBLE);
+  });
+  head.addView(collapse);box.addView(head);dragPanel(head);
   LinearLayout icons=row();icons.setGravity(Gravity.CENTER);
   String[] ic={"▤","🎚","⚙"};TextView[] iv=new TextView[3];
   for(int i=0;i<3;i++){final int idx=i;
@@ -290,7 +316,7 @@ public class FloatingService extends Service{
   scroll.setLayoutParams(new LinearLayout.LayoutParams(-1,dp(360)));
   body=col();body.setPadding(0,dp(8),0,0);
   scroll.addView(body);box.addView(scroll);
-  TextView bar=t("━━━",12,"#33424F");bar.setGravity(Gravity.CENTER);box.addView(bar);
+  TextView bar=t("━━━",12,"#33424F");bar.setGravity(Gravity.CENTER);box.addView(bar);dragPanel(bar);
   scenesTab(0);
   WindowManager.LayoutParams p=new WindowManager.LayoutParams(dp(300),-2,
    WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
