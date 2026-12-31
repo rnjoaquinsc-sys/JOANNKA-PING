@@ -72,31 +72,17 @@ public class MainActivity extends Activity{
                      {"⚡","Skill Cast Stability","Adds light jitter and ..."},
                      {"➤","High-Latency Duel","Simulates a high-lat..."},
                      {"◎","Movement and Posi...","Simulates unstable..."}};
-  String[][] values={
-   {"Login and Matchmaking",
-    "Uplink Bandwidth: 128 kbps\nDownlink Bandwidth: 256 kbps\n"+
-    "Uplink Latency: 180 ms\nDownlink Latency: 180 ms\n"+
-    "Uplink Jitter: 40 ms\nDownlink Jitter: 40 ms\n"+
-    "Uplink Packet Loss: 2%\nDownlink Packet Loss: 2%\n"+
-    "Continuous Loss: Off\nProtocol: ALL"},
-   {"Skill Cast Stability",
-    "Uplink Bandwidth: 0 kbps\nDownlink Bandwidth: 0 kbps\n"+
-    "Uplink Latency: 60 ms\nDownlink Latency: 60 ms\n"+
-    "Uplink Jitter: 25 ms\nDownlink Jitter: 25 ms\n"+
-    "Uplink Packet Loss: 1%\nDownlink Packet Loss: 1%\n"+
-    "Continuous Loss: Off\nProtocol: UDP"},
-   {"High-Latency Duel",
-    "Uplink Bandwidth: 0 kbps\nDownlink Bandwidth: 0 kbps\n"+
-    "Uplink Latency: 220 ms\nDownlink Latency: 220 ms\n"+
-    "Uplink Jitter: 30 ms\nDownlink Jitter: 30 ms\n"+
-    "Uplink Packet Loss: 0%\nDownlink Packet Loss: 0%\n"+
-    "Continuous Loss: Off\nProtocol: UDP"},
-   {"Movement and Positioning",
-    "Uplink Bandwidth: 0 kbps\nDownlink Bandwidth: 0 kbps\n"+
-    "Uplink Latency: 120 ms\nDownlink Latency: 120 ms\n"+
-    "Uplink Jitter: 70 ms\nDownlink Jitter: 70 ms\n"+
-    "Uplink Packet Loss: 3%\nDownlink Packet Loss: 3%\n"+
-    "Continuous Loss: Off\nProtocol: UDP"}};
+  String[][] full={
+   {"Login and Matchmaking","Simulates a slow network during login and queue entry."},
+   {"Skill Cast Stability","Adds light jitter and slight packet loss to test cast timing."},
+   {"High-Latency Duel","Simulates a high-latency firefight to validate tracking."},
+   {"Movement and Positioning","Simulates unstable movement and position judgment."}};
+  int[][] vals={
+   {128,256,180,180,40,40,2,2,0,0,0,0},
+   {0,0,60,60,25,25,1,1,0,0,0,0},
+   {0,0,220,220,30,30,0,0,0,0,0,0},
+   {0,0,120,120,70,70,3,3,0,0,0,0}};
+  String[] protos={"ALL","UDP","UDP","UDP"};
   LinearLayout[] cards=new LinearLayout[scenes.length];
   for(int i=0;i<scenes.length;i++){
    LinearLayout c=card();cards[i]=c;LinearLayout r=row();r.addView(icon(scenes[i][0],i==0));
@@ -105,10 +91,14 @@ public class MainActivity extends Activity{
    TextView dots=t("⋮",24,"#B9CBD8");dots.setGravity(Gravity.CENTER);
    dots.setPadding(dp(10),dp(6),dp(4),dp(6));
    final int idx=i;
-   dots.setOnClickListener(v->new AlertDialog.Builder(this)
-    .setTitle(values[idx][0])
-    .setMessage(values[idx][1])
-    .setPositiveButton("OK",null).show());
+   dots.setOnClickListener(v->{
+    Intent in=new Intent(this,SceneSettingsActivity.class);
+    in.putExtra("name",full[idx][0]);
+    in.putExtra("desc",full[idx][1]);
+    in.putExtra("vals",vals[idx]);
+    in.putExtra("protocol",protos[idx]);
+    startActivity(in);
+   });
    r.addView(dots);c.addView(r);
    c.setOnClickListener(v->{for(int j=0;j<cards.length;j++)
      cards[j].setBackground(bd(j==idx?"#0A2018":"#141E28",16,j==idx?"#00E676":"#33424F"));});
