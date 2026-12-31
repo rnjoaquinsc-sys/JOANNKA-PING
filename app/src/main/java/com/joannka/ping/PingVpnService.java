@@ -25,7 +25,7 @@ public class PingVpnService extends VpnService{
   byte[] clientIp,dstIp;int clientPort,dstPort;
   long clientSeq,serverSeq;volatile long clientAck=0;
   boolean connected=false,closed=false;
-  ByteArrayOutputStream pending=new ByteArrayOutputStream();
+  BlockingQueue<byte[]> queue=new LinkedBlockingQueue<>();
  }
  void loadVals(){
   SharedPreferences sp=getSharedPreferences("float",MODE_PRIVATE);
@@ -107,6 +107,14 @@ public class PingVpnService extends VpnService{
   try{if(tun!=null)tun.close();}catch(Exception e){}
   tun=null;stopSelf();
  }
+ boolean isAckOnly(byte[] p){
+  if(p.length<40||(p[9]&0xFF)!=6)return false;
+  int ihl=(p[0]&0xF)*4;
+  if(p.length<ihl+20)return false;
+  int dataOff=((p[ihl+12]>>4)&0xF)*4;
+  int flags=p[ihl+13]&0xFF;
+  return p.length<=ihl+dataOff&&(flags&0x07)==0;
+ }
  void readLoop(){
   ParcelFileDescriptor t=tun;if(t==null)return;
   FileInputStream in=new FileInputStream(t.getFileDescriptor());
@@ -117,7 +125,8 @@ public class PingVpnService extends VpnService{
     if(len<=0)continue;
     byte[] packet=Arrays.copyOf(buf,len);
     int proto=packet.length>9?packet[9]&0xFF:0;
-    if(proto==6)tcpPool.execute(()->handle(packet));
+    if(proto==6&&isAckOnly(packet))handle(packet);
+    else if(proto==6)tcpPool.execute(()->handle(packet));
     else pool.execute(()->handle(packet));
    }catch(Exception e){break;}
   }
@@ -229,10 +238,8 @@ public class PingVpnService extends VpnService{
      Socket s=new Socket();protect(s);
      s.connect(new InetSocketAddress(InetAddress.getByAddress(dstIp),dstPort),10000);
      s.setTcpNoDelay(true);
-     synchronized(c){
-      c.sock=s;c.out=s.getOutputStream();c.connected=true;
-      if(c.pending.size()>0){c.out.write(c.pending.toByteArray());c.out.flush();c.pending.reset();}
-     }
+     c.sock=s;c.out=s.getOutputStream();c.connected=true;
+     pool.execute(()->tcpSend(c));
      tcpReceive(c,key);
     }catch(Exception e){
      conns.remove(key,c);
@@ -253,10 +260,7 @@ public class PingVpnService extends VpnService{
      try{
       long wait=delayMs(true)+throttle(true,data.length);
       if(wait>0)Thread.sleep(wait);
-      synchronized(c){
-       if(c.connected&&c.out!=null){c.out.write(data);c.out.flush();}
-       else c.pending.write(data);
-      }
+      c.queue.offer(data);
      }catch(Exception e){}
     }
    }
@@ -266,8 +270,17 @@ public class PingVpnService extends VpnService{
    c.clientSeq=Math.max(c.clientSeq,seq+payloadLen+1);
    writeTun(buildTcp(dstIp,srcIp,dstPort,srcPort,c.serverSeq,c.clientSeq,0x11,new byte[0]));
    c.serverSeq++;
-   try{if(c.sock!=null)c.sock.shutdownOutput();}catch(Exception e){}
+   c.queue.offer(new byte[0]);
   }
+ }
+ void tcpSend(Conn c){
+  try{
+   while(running&&!c.closed){
+    byte[] data=c.queue.take();
+    if(data.length==0){try{c.sock.shutdownOutput();}catch(Exception e){}break;}
+    c.out.write(data);c.out.flush();
+   }
+  }catch(Exception e){}
  }
  void tcpReceive(Conn c,String key){
   byte[] buf=new byte[8192];
@@ -281,7 +294,9 @@ public class PingVpnService extends VpnService{
     int off=0;
     while(off<data.length){
      int chunk=Math.min(1200,data.length-off);
-     while(running&&!c.closed&&c.serverSeq-c.clientAck>30000)Thread.sleep(10);
+     long limit=System.currentTimeMillis()+3000;
+     while(running&&!c.closed&&c.serverSeq-c.clientAck>30000
+      &&System.currentTimeMillis()<limit)Thread.sleep(10);
      byte[] part=Arrays.copyOfRange(data,off,off+chunk);
      long s;
      synchronized(c){s=c.serverSeq;c.serverSeq+=chunk;}
