@@ -78,6 +78,7 @@ public class PingVpnService extends VpnService{
   b.addAddress("10.8.0.2",32);
   b.addRoute("0.0.0.0",0);
   b.addDnsServer("8.8.8.8");
+  b.addDnsServer("1.1.1.1");
   b.setMtu(1500);
   SharedPreferences sp=getSharedPreferences("float",MODE_PRIVATE);
   String game=sp.getString("gamePackage","");
@@ -207,8 +208,12 @@ public class PingVpnService extends VpnService{
    return;
   }
   if(syn&&!ack){
-   Conn old=conns.remove(key);
-   if(old!=null){old.closed=true;try{if(old.sock!=null)old.sock.close();}catch(Exception e){}}
+   Conn old=conns.get(key);
+   if(old!=null&&old.clientSeq==seq+1){
+    writeTun(buildTcp(dstIp,srcIp,dstPort,srcPort,old.serverSeq-1,old.clientSeq,0x12,new byte[0]));
+    return;
+   }
+   if(old!=null){conns.remove(key);old.closed=true;try{if(old.sock!=null)old.sock.close();}catch(Exception e){}}
    Conn c=new Conn();
    c.clientIp=srcIp;c.dstIp=dstIp;c.clientPort=srcPort;c.dstPort=dstPort;
    c.clientSeq=seq+1;
