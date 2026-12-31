@@ -13,7 +13,7 @@ public class MainActivity extends Activity{
  LinearLayout card(){LinearLayout l=col();l.setBackground(bd("#141E28",16,"#33424F"));l.setPadding(dp(14),dp(14),dp(14),dp(14));
   LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,-2);p.setMargins(0,0,0,dp(12));l.setLayoutParams(p);return l;}
  TextView icon(String s,boolean on){TextView v=t(s,18,on?"#FFFFFF":"#7E93A6");v.setGravity(Gravity.CENTER);
-  v.setBackground(bg(on?"#00C853":"#2A3947",10));v.setLayoutParams(new LinearLayout.LayoutParams(dp(44),dp(44)));return v;}
+  v.setBackground(bg(on?"#FF073A":"#2A3947",10));v.setLayoutParams(new LinearLayout.LayoutParams(dp(44),dp(44)));return v;}
  void openFloat(){openFloat(false);}
  void openFloat(boolean add){
   if(!Settings.canDrawOverlays(this))
@@ -64,7 +64,7 @@ public class MainActivity extends Activity{
   LinearLayout startCard=card();
   Button start=new Button(this);start.setText("Start Network Simulation");start.setTextSize(17);
   start.setSingleLine(true);start.setTextColor(Color.WHITE);start.setAllCaps(false);
-  start.setBackground(bg("#00D65F",12));start.setPadding(0,dp(13),0,dp(13));startCard.addView(start);
+  start.setBackground(bg("#FF073A",12));start.setPadding(0,dp(13),0,dp(13));startCard.addView(start);
   TextView note=t("Simulation is active only while enabled, can be ended anytime without affecting account security",14,"#63798C");
   note.setPadding(0,dp(10),0,0);startCard.addView(note);root.addView(startCard);
   TextView gs=one("Game Scenes",21,"#FFFFFF");gs.setPadding(0,dp(14),0,dp(12));root.addView(gs);
@@ -101,8 +101,8 @@ public class MainActivity extends Activity{
    });
    r.addView(dots);c.addView(r);
    c.setOnClickListener(v->{for(int j=0;j<cards.length;j++)
-     cards[j].setBackground(bd(j==idx?"#0A2018":"#141E28",16,j==idx?"#00E676":"#33424F"));});
-   if(i==0)c.setBackground(bd("#0A2018",16,"#00E676"));
+     cards[j].setBackground(bd(j==idx?"#2A0A12":"#141E28",16,j==idx?"#FF073A":"#33424F"));});
+   if(i==0)c.setBackground(bd("#2A0A12",16,"#FF073A"));
    root.addView(c);
   }
   TextView more=t("More Scenes",16,"#D7E6F0");more.setGravity(Gravity.CENTER);
@@ -132,9 +132,9 @@ public class MainActivity extends Activity{
   final boolean[] on={false};
   start.setOnClickListener(v->{on[0]=!on[0];
    start.setText(on[0]?"Stop Network Simulation":"Start Network Simulation");
-   start.setBackground(bg(on[0]?"#E53935":"#00D65F",12));
+   start.setBackground(bg(on[0]?"#E53935":"#FF073A",12));
    status.setText(on[0]?"● Running":"● Stopped");
-   status.setTextColor(Color.parseColor(on[0]?"#00E676":"#FF5252"));
+   status.setTextColor(Color.parseColor(on[0]?"#FF073A":"#FF5252"));
    if(on[0])openFloat();else stopService(new Intent(this,FloatingService.class));
   });
   setContentView(sc);
