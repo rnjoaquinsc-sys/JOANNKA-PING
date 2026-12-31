@@ -1,109 +1,135 @@
 package com.joannka.ping;
-import android.app.*;import android.content.*;import android.graphics.*;import android.graphics.drawable.*;import android.net.Uri;import android.os.*;import android.provider.Settings;import android.view.*;import android.widget.*;
+import android.app.*;import android.content.*;import android.content.pm.*;import android.graphics.*;import android.graphics.drawable.*;import android.net.Uri;import android.os.*;import android.provider.Settings;import android.view.*;import android.widget.*;
+import java.util.*;
 public class MainActivity extends Activity{
+ ImageView appIcon;TextView appCount,status;
  int dp(int v){return(int)(v*getResources().getDisplayMetrics().density);}
  GradientDrawable bg(String c,int r){GradientDrawable g=new GradientDrawable();g.setColor(Color.parseColor(c));g.setCornerRadius(dp(r));return g;}
  GradientDrawable bd(String c,int r,String s){GradientDrawable g=bg(c,r);g.setStroke(dp(1),Color.parseColor(s));return g;}
  TextView t(String s,int z,String c){TextView v=new TextView(this);v.setText(s);v.setTextSize(z);v.setTextColor(Color.parseColor(c));return v;}
+ TextView one(String s,int z,String c){TextView v=t(s,z,c);v.setSingleLine(true);return v;}
  LinearLayout col(){LinearLayout l=new LinearLayout(this);l.setOrientation(LinearLayout.VERTICAL);return l;}
  LinearLayout row(){LinearLayout l=new LinearLayout(this);l.setOrientation(LinearLayout.HORIZONTAL);l.setGravity(Gravity.CENTER_VERTICAL);return l;}
- LinearLayout card(){LinearLayout l=col();l.setBackground(bd("#1B2733",18,"#33424F"));l.setPadding(dp(16),dp(16),dp(16),dp(16));
-  LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,-2);p.setMargins(0,0,0,dp(14));l.setLayoutParams(p);return l;}
- TextView icon(String s,boolean on){TextView v=t(s,22,on?"#FFFFFF":"#7E93A6");v.setGravity(Gravity.CENTER);
-  v.setBackground(bg(on?"#00C853":"#2A3947",12));v.setLayoutParams(new LinearLayout.LayoutParams(dp(52),dp(52)));return v;}
+ LinearLayout card(){LinearLayout l=col();l.setBackground(bd("#141E28",16,"#33424F"));l.setPadding(dp(14),dp(14),dp(14),dp(14));
+  LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,-2);p.setMargins(0,0,0,dp(12));l.setLayoutParams(p);return l;}
+ TextView icon(String s,boolean on){TextView v=t(s,18,on?"#FFFFFF":"#7E93A6");v.setGravity(Gravity.CENTER);
+  v.setBackground(bg(on?"#00C853":"#2A3947",10));v.setLayoutParams(new LinearLayout.LayoutParams(dp(44),dp(44)));return v;}
  void openFloat(){
   if(!Settings.canDrawOverlays(this))
    startActivity(new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION,Uri.parse("package:"+getPackageName())));
   else startService(new Intent(this,FloatingService.class));
  }
 
+ void pickApp(){
+  PackageManager pm=getPackageManager();
+  Intent main=new Intent(Intent.ACTION_MAIN);main.addCategory(Intent.CATEGORY_LAUNCHER);
+  List<ResolveInfo> apps=pm.queryIntentActivities(main,0);
+  Collections.sort(apps,(a,b)->a.loadLabel(pm).toString().compareToIgnoreCase(b.loadLabel(pm).toString()));
+  String[] names=new String[apps.size()];
+  for(int i=0;i<apps.size();i++)names[i]=apps.get(i).loadLabel(pm).toString();
+  new AlertDialog.Builder(this)
+   .setTitle("Select Games")
+   .setItems(names,(d,w)->{
+    ResolveInfo a=apps.get(w);
+    appIcon.setImageDrawable(a.loadIcon(pm));
+    appCount.setText("1 app selected");
+    Toast.makeText(this,names[w]+" selected",Toast.LENGTH_SHORT).show();
+   }).show();
+ }
+
  protected void onCreate(Bundle b){super.onCreate(b);
-  ScrollView sc=new ScrollView(this);sc.setBackgroundColor(Color.parseColor("#08131D"));
-  LinearLayout root=col();root.setPadding(dp(16),dp(14),dp(16),dp(30));sc.addView(root);
+  ScrollView sc=new ScrollView(this);sc.setBackgroundColor(Color.parseColor("#06121C"));
+  LinearLayout root=col();root.setPadding(dp(14),dp(12),dp(14),dp(26));sc.addView(root);
 
   LinearLayout head=row();
-  TextView menu=t("☰",22,"#B9CBD8");menu.setGravity(Gravity.CENTER);menu.setBackground(bg("#263645",30));
-  menu.setLayoutParams(new LinearLayout.LayoutParams(dp(52),dp(52)));head.addView(menu);
-  TextView logo=t("⚡ Game",25,"#FFFFFF");logo.setGravity(Gravity.RIGHT);
+  TextView menu=t("☰",18,"#B9CBD8");menu.setGravity(Gravity.CENTER);menu.setBackground(bg("#263645",30));
+  menu.setLayoutParams(new LinearLayout.LayoutParams(dp(44),dp(44)));head.addView(menu);
+  TextView logo=one("Ⓖ GamePing",21,"#FFFFFF");logo.setGravity(Gravity.CENTER);
   logo.setLayoutParams(new LinearLayout.LayoutParams(0,-2,1));head.addView(logo);
-  head.addView(t("Ping",25,"#00E676"));
-  TextView crown=t("♛",26,"#3A2A00");crown.setGravity(Gravity.CENTER);crown.setBackground(bg("#FFB74D",30));
-  LinearLayout.LayoutParams cp=new LinearLayout.LayoutParams(dp(52),dp(52));cp.setMargins(dp(55),0,0,0);
-  crown.setLayoutParams(cp);head.addView(crown);root.addView(head);
+  TextView crown=t("♛",20,"#3A2A00");crown.setGravity(Gravity.CENTER);crown.setBackground(bg("#FFB74D",30));
+  crown.setLayoutParams(new LinearLayout.LayoutParams(dp(44),dp(44)));head.addView(crown);root.addView(head);
 
-  LinearLayout selHead=row();selHead.setPadding(0,dp(24),0,dp(12));
-  TextView sel=t("Select Games",27,"#FFFFFF");sel.setLayoutParams(new LinearLayout.LayoutParams(0,-2,1));
-  selHead.addView(sel);selHead.addView(t("📖 User Manual",16,"#00E676"));root.addView(selHead);
+  LinearLayout selHead=row();selHead.setPadding(0,dp(20),0,dp(10));
+  TextView sel=one("Select Games",21,"#FFFFFF");sel.setLayoutParams(new LinearLayout.LayoutParams(0,-2,1));
+  selHead.addView(sel);selHead.addView(one("ⓘ User Manual",14,"#E8F1F8"));root.addView(selHead);
 
-  LinearLayout game=card();LinearLayout gr=row();
-  TextView ff=t("FF",20,"#FFFFFF");ff.setGravity(Gravity.CENTER);ff.setBackground(bg("#E65100",12));
-  ff.setLayoutParams(new LinearLayout.LayoutParams(dp(56),dp(56)));gr.addView(ff);
-  LinearLayout gt=col();gt.setPadding(dp(14),0,0,0);gt.setLayoutParams(new LinearLayout.LayoutParams(0,-2,1));
-  gt.addView(t("Free Fire",20,"#E8F1F8"));gt.addView(t("com.dts.freefireth",15,"#63798C"));gr.addView(gt);
-  TextView check=t("✓",20,"#FFFFFF");check.setGravity(Gravity.CENTER);check.setBackground(bg("#00C853",30));
-  check.setLayoutParams(new LinearLayout.LayoutParams(dp(36),dp(36)));gr.addView(check);
-  game.addView(gr);root.addView(game);
+  LinearLayout game=card();game.setGravity(Gravity.CENTER_HORIZONTAL);game.setPadding(dp(14),dp(20),dp(14),dp(18));
+  appIcon=new ImageView(this);
+  appIcon.setLayoutParams(new LinearLayout.LayoutParams(dp(56),dp(56)));
+  try{appIcon.setImageDrawable(getPackageManager().getApplicationIcon("com.zhiliaoapp.musically"));}
+  catch(Exception e){appIcon.setImageResource(android.R.drawable.sym_def_app_icon);}
+  game.addView(appIcon);
+  appCount=one("1 app selected",16,"#63798C");appCount.setGravity(Gravity.CENTER);
+  appCount.setPadding(0,dp(12),0,0);game.addView(appCount);
+  game.setOnClickListener(v->pickApp());
+  root.addView(game);
+
+  LinearLayout gcHead=row();gcHead.setPadding(0,dp(10),0,dp(10));
+  TextView gc=one("Game Control",21,"#FFFFFF");gc.setLayoutParams(new LinearLayout.LayoutParams(0,-2,1));
+  gcHead.addView(gc);
+  status=one("● Stopped",15,"#FF5252");gcHead.addView(status);root.addView(gcHead);
 
   LinearLayout startCard=card();
-  Button start=new Button(this);start.setText("Start Network Simulation");start.setTextSize(21);
-  start.setTextColor(Color.WHITE);start.setAllCaps(false);start.setBackground(bg("#00D65F",14));
-  start.setPadding(0,dp(16),0,dp(16));startCard.addView(start);
-  TextView note=t("Simulation is active only while enabled, can be ended anytime without affecting account security",16,"#63798C");
-  note.setPadding(0,dp(14),0,0);startCard.addView(note);root.addView(startCard);
+  Button start=new Button(this);start.setText("Start Network Simulation");start.setTextSize(17);
+  start.setSingleLine(true);start.setTextColor(Color.WHITE);start.setAllCaps(false);
+  start.setBackground(bg("#00D65F",12));start.setPadding(0,dp(13),0,dp(13));startCard.addView(start);
+  TextView note=t("Simulation is active only while enabled, can be ended anytime without affecting account security",14,"#63798C");
+  note.setPadding(0,dp(10),0,0);startCard.addView(note);root.addView(startCard);
 
-  TextView fbc=t("Floating Button Control",25,"#FFFFFF");fbc.setPadding(0,dp(10),0,dp(12));root.addView(fbc);
-  LinearLayout fb1=card();LinearLayout fr1=row();fr1.addView(icon("👻",false));
-  TextView ft1=t("Floating Button 1",20,"#E8F1F8");ft1.setPadding(dp(14),0,0,0);
-  ft1.setLayoutParams(new LinearLayout.LayoutParams(0,-2,1));fr1.addView(ft1);
-  Switch sw=new Switch(this);sw.setChecked(true);fr1.addView(sw);fb1.addView(fr1);root.addView(fb1);
-  fb1.setOnClickListener(v->openFloat());
-  sw.setOnCheckedChangeListener((v,on)->{if(on)openFloat();else stopService(new Intent(this,FloatingService.class));});
-
-  TextView addFb=t("＋   Add Floating Button",19,"#D7E6F0");addFb.setGravity(Gravity.CENTER);
-  addFb.setBackground(bd("#1B2733",18,"#33424F"));addFb.setPadding(0,dp(18),0,dp(18));
-  addFb.setOnClickListener(v->openFloat());root.addView(addFb);
-
-  TextView gs=t("Game Scenes",27,"#FFFFFF");gs.setPadding(0,dp(26),0,dp(14));root.addView(gs);
-  String[][] scenes={{"♡","Login and Matchmaking","Simulates a slow network"},
-                     {"⚡","Skill Cast Stability","Adds light jitter and delay"},
-                     {"➤","High-Latency Duel","Simulates a high-latency duel"},
-                     {"◎","Movement and Positioning","Simulates unstable movement"}};
+  TextView gs=one("Game Scenes",21,"#FFFFFF");gs.setPadding(0,dp(14),0,dp(12));root.addView(gs);
+  String[][] scenes={{"♡","Login and Matc...","Simulates a slow net..."},
+                     {"⚡","Skill Cast Stability","Adds light jitter and ..."},
+                     {"➤","High-Latency Duel","Simulates a high-lat..."},
+                     {"◎","Movement and Posi...","Simulates unstable..."}};
   LinearLayout[] cards=new LinearLayout[scenes.length];
   for(int i=0;i<scenes.length;i++){
    LinearLayout c=card();cards[i]=c;LinearLayout r=row();r.addView(icon(scenes[i][0],i==0));
-   LinearLayout tx=col();tx.setPadding(dp(14),0,0,0);tx.setLayoutParams(new LinearLayout.LayoutParams(0,-2,1));
-   tx.addView(t(scenes[i][1]+"  ♛",20,"#E8F1F8"));tx.addView(t(scenes[i][2],16,"#63798C"));r.addView(tx);
-   r.addView(t("⋮",24,"#63798C"));c.addView(r);
+   LinearLayout tx=col();tx.setPadding(dp(12),0,0,0);tx.setLayoutParams(new LinearLayout.LayoutParams(0,-2,1));
+   tx.addView(one(scenes[i][1]+"  ♛",17,"#E8F1F8"));tx.addView(one(scenes[i][2],14,"#63798C"));r.addView(tx);
+   r.addView(t("⋮",20,"#63798C"));c.addView(r);
    final int idx=i;
    c.setOnClickListener(v->{for(int j=0;j<cards.length;j++)
-     cards[j].setBackground(bd(j==idx?"#0E2A22":"#1B2733",18,j==idx?"#00E676":"#33424F"));});
-   if(i==0)c.setBackground(bd("#0E2A22",18,"#00E676"));
+     cards[j].setBackground(bd(j==idx?"#0A2018":"#141E28",16,j==idx?"#00E676":"#33424F"));});
+   if(i==0)c.setBackground(bd("#0A2018",16,"#00E676"));
    root.addView(c);
   }
 
-  TextView more=t("More Scenes",20,"#D7E6F0");more.setGravity(Gravity.CENTER);
-  more.setBackground(bd("#1B2733",18,"#33424F"));more.setPadding(0,dp(18),0,dp(18));root.addView(more);
+  TextView more=t("More Scenes",16,"#D7E6F0");more.setGravity(Gravity.CENTER);
+  more.setBackground(bd("#141E28",16,"#33424F"));more.setPadding(0,dp(15),0,dp(15));root.addView(more);
 
-  TextView fw=t("Floating Window",27,"#FFFFFF");fw.setPadding(0,dp(26),0,dp(14));root.addView(fw);
+  TextView fbc=one("Floating Button Control",20,"#FFFFFF");fbc.setPadding(0,dp(22),0,dp(10));root.addView(fbc);
+  LinearLayout fb1=card();LinearLayout fr1=row();fr1.addView(icon("👻",false));
+  TextView ft1=one("Floating Button 1",16,"#E8F1F8");ft1.setPadding(dp(12),0,0,0);
+  ft1.setLayoutParams(new LinearLayout.LayoutParams(0,-2,1));fr1.addView(ft1);
+  Switch sw=new Switch(this);fr1.addView(sw);fb1.addView(fr1);root.addView(fb1);
+  sw.setOnCheckedChangeListener((v,on)->{if(on)openFloat();else stopService(new Intent(this,FloatingService.class));});
+
+  TextView addFb=one("＋   Add Floating Button",16,"#D7E6F0");addFb.setGravity(Gravity.CENTER);
+  addFb.setBackground(bd("#141E28",16,"#33424F"));addFb.setPadding(0,dp(15),0,dp(15));
+  addFb.setOnClickListener(v->openFloat());root.addView(addFb);
+
+  TextView fw=one("Floating Window",21,"#FFFFFF");fw.setPadding(0,dp(22),0,dp(12));root.addView(fw);
   LinearLayout fc=card();LinearLayout fr=row();fr.addView(icon("◉",false));
-  TextView ft=t("Floating Style\nSetting",20,"#E8F1F8");ft.setPadding(dp(14),0,0,0);
+  TextView ft=t("Floating Style Setting",16,"#E8F1F8");ft.setPadding(dp(12),0,0,0);
   ft.setLayoutParams(new LinearLayout.LayoutParams(0,-2,1));fr.addView(ft);
-  fr.addView(t("›",26,"#7E93A6"));fc.addView(fr);root.addView(fc);
+  fr.addView(t("›",22,"#7E93A6"));fc.addView(fr);root.addView(fc);
   fc.setOnClickListener(v->openFloat());
 
-  TextView adv=t("Advanced Settings",27,"#FFFFFF");adv.setPadding(0,dp(12),0,dp(14));root.addView(adv);
+  TextView adv=one("Advanced Settings",21,"#FFFFFF");adv.setPadding(0,dp(10),0,dp(12));root.addView(adv);
   LinearLayout ac=card();
   String[][] advs={{"🔊","Quick Trigger Method"},{"⚙","Custom Scene"}};
-  for(String[] a:advs){LinearLayout r=row();r.setPadding(0,dp(8),0,dp(8));r.addView(icon(a[0],false));
-   TextView tx=t(a[1],20,"#E8F1F8");tx.setPadding(dp(14),0,0,0);
+  for(String[] a:advs){LinearLayout r=row();r.setPadding(0,dp(6),0,dp(6));r.addView(icon(a[0],false));
+   TextView tx=one(a[1],16,"#E8F1F8");tx.setPadding(dp(12),0,0,0);
    tx.setLayoutParams(new LinearLayout.LayoutParams(0,-2,1));r.addView(tx);
-   r.addView(t("›",26,"#7E93A6"));ac.addView(r);}
+   r.addView(t("›",22,"#7E93A6"));ac.addView(r);}
   root.addView(ac);
 
   final boolean[] on={false};
   start.setOnClickListener(v->{on[0]=!on[0];
    start.setText(on[0]?"Stop Network Simulation":"Start Network Simulation");
-   start.setBackground(bg(on[0]?"#E53935":"#00D65F",14));
+   start.setBackground(bg(on[0]?"#E53935":"#00D65F",12));
+   status.setText(on[0]?"● Running":"● Stopped");
+   status.setTextColor(Color.parseColor(on[0]?"#00E676":"#FF5252"));
    if(on[0])openFloat();else stopService(new Intent(this,FloatingService.class));
   });
 
