@@ -14,10 +14,14 @@ public class MainActivity extends Activity{
   LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,-2);p.setMargins(0,0,0,dp(12));l.setLayoutParams(p);return l;}
  TextView icon(String s,boolean on){TextView v=t(s,18,on?"#FFFFFF":"#7E93A6");v.setGravity(Gravity.CENTER);
   v.setBackground(bg(on?"#00C853":"#2A3947",10));v.setLayoutParams(new LinearLayout.LayoutParams(dp(44),dp(44)));return v;}
- void openFloat(){
+ void openFloat(){openFloat(false);}
+ void openFloat(boolean add){
   if(!Settings.canDrawOverlays(this))
    startActivity(new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION,Uri.parse("package:"+getPackageName())));
-  else startService(new Intent(this,FloatingService.class));
+  else{
+   Intent i=new Intent(this,FloatingService.class);
+   i.putExtra("add",add);startService(i);
+  }
  }
  void pickApp(){
   PackageManager pm=getPackageManager();
@@ -118,7 +122,7 @@ public class MainActivity extends Activity{
   TextView fbc=one("Floating Button Control",20,"#FFFFFF");fbc.setPadding(0,dp(22),0,dp(10));root.addView(fbc);
   TextView addFb=one("＋   Add Floating Button",16,"#D7E6F0");addFb.setGravity(Gravity.CENTER);
   addFb.setBackground(bd("#141E28",16,"#33424F"));addFb.setPadding(0,dp(15),0,dp(15));
-  addFb.setOnClickListener(v->openFloat());root.addView(addFb);
+  addFb.setOnClickListener(v->openFloat(true));root.addView(addFb);
   TextView fw=one("Floating Window",21,"#FFFFFF");fw.setPadding(0,dp(22),0,dp(12));root.addView(fw);
   LinearLayout fc=card();LinearLayout fr=row();fr.addView(icon("◉",false));
   TextView ft=t("Floating Style Setting",16,"#E8F1F8");ft.setPadding(dp(12),0,0,0);
