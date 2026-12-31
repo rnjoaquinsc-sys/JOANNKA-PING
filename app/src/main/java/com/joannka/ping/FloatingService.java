@@ -1,5 +1,5 @@
 package com.joannka.ping;
-import android.app.*;import android.content.*;import android.graphics.*;import android.graphics.drawable.*;import android.os.*;import android.view.*;import android.widget.*;
+import android.app.*;import android.content.*;import android.graphics.*;import android.graphics.drawable.*;import android.os.*;import android.text.*;import android.text.style.*;import android.view.*;import android.widget.*;
 public class FloatingService extends Service{
  WindowManager wm;LinearLayout panel,body;TextView ghost;boolean open=false,locked=false,counting=false;
  Handler handler=new Handler(Looper.getMainLooper());long startTime;
@@ -12,25 +12,34 @@ public class FloatingService extends Service{
  LinearLayout col(){LinearLayout l=new LinearLayout(this);l.setOrientation(LinearLayout.VERTICAL);return l;}
  LinearLayout row(){LinearLayout l=new LinearLayout(this);l.setOrientation(LinearLayout.HORIZONTAL);l.setGravity(Gravity.CENTER_VERTICAL);return l;}
  public IBinder onBind(Intent i){return null;}
-
  int withAlpha(String hex,int pct){
   int c=Color.parseColor(hex);
   return Color.argb(pct*255/100,Color.red(c),Color.green(c),Color.blue(c));
+ }
+ String stopGlyph(){
+  String s=sp.getString("stopShape","⏸");
+  if(s.equals("■"))return "■";
+  if(s.equals("🚫"))return "⊘";
+  return "❚❚";
  }
  void refreshBubble(){
   if(ghost==null)return;
   int shape=sp.getInt("shape",2);
   int radius=shape==0?0:shape==1?18:shape==2?60:8;
+  boolean effect=!sp.getString("cdEffect","▦").equals("🚫");
   GradientDrawable g=new GradientDrawable();
-  g.setColor(withAlpha(counting?sp.getString("animColor","#039BE5"):sp.getString("bgColor","#0A0F14"),
-   counting?95:sp.getInt("bgOpacity",80)));
+  g.setColor(withAlpha(counting&&effect?sp.getString("animColor","#039BE5"):sp.getString("bgColor","#0A0F14"),
+   counting&&effect?95:sp.getInt("bgOpacity",80)));
   g.setCornerRadius(dp(radius));
   g.setStroke(dp(Math.max(1,sp.getInt("borderWidth",10)/5)),
    withAlpha(sp.getString("borderColor","#FFFFFF"),sp.getInt("borderOpacity",80)));
   ghost.setBackground(g);
-  ghost.setTextColor(Color.parseColor(counting?"#FFFFFF":sp.getString("iconColor","#FFFFFF")));
   int size=dp(40+sp.getInt("appSize",100)*44/100);
   ghost.setLayoutParams(new LinearLayout.LayoutParams(size,size));
+  if(!counting){
+   ghost.setText("▶");ghost.setTextSize(26);
+   ghost.setTextColor(Color.parseColor(sp.getString("iconColor","#FFFFFF")));
+  }
  }
  void vibrate(String key){
   if(sp.getBoolean(key,true)){
@@ -40,7 +49,7 @@ public class FloatingService extends Service{
  }
  void stopCount(){
   counting=false;handler.removeCallbacks(tick);
-  ghost.setText("🪄");ghost.setTextSize(24);refreshBubble();vibrate("Vibrate on Stop");
+  refreshBubble();vibrate("Vibrate on Stop");
  }
  void startCount(){
   counting=true;startTime=System.currentTimeMillis();
@@ -54,11 +63,17 @@ public class FloatingService extends Service{
   if(!runUntil&&left<=0){stopCount();return;}
   String dec=sp.getString("cdDecimals","3.68");
   int places=dec.equals("3")?0:dec.equals("3.6")?1:2;
-  ghost.setTextSize(12+sp.getInt("cdFont",30)/3);
-  ghost.setText(String.format("%."+places+"f",left));
+  String num=String.format("%."+places+"f",left);
+  String icon=stopGlyph();
+  SpannableString ss=new SpannableString(icon+"\n"+num);
+  ss.setSpan(new ForegroundColorSpan(Color.parseColor(sp.getString("stopColor","#FFFFFF"))),
+   0,icon.length(),0);
+  ss.setSpan(new RelativeSizeSpan(0.6f+sp.getInt("stopSize",30)/50f),0,icon.length(),0);
+  ss.setSpan(new ForegroundColorSpan(Color.WHITE),icon.length()+1,ss.length(),0);
+  ghost.setTextSize(10+Math.max(10,sp.getInt("cdFont",30))/3);
+  ghost.setText(ss);
   handler.postDelayed(this,50);
  }};
-
  void scenesTab(int filter){
   body.removeAllViews();
   body.addView(t("Game Scenes",20,"#FFFFFF"));
@@ -114,7 +129,6 @@ public class FloatingService extends Service{
    body.addView(c);
   }
  }
-
  void controlTab(){
   body.removeAllViews();
   LinearLayout r1=row();TextView a=t("Run Until Stopped",17,"#FFFFFF");
@@ -153,7 +167,6 @@ public class FloatingService extends Service{
    i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);startActivity(i);
   });
  }
-
  void settingsTab(){
   body.removeAllViews();
   String[] opts={"Vibration Feedback","Sound Feedback","Keep Screen On","Show on Lock Screen"};
@@ -161,21 +174,17 @@ public class FloatingService extends Service{
    tx.setLayoutParams(new LinearLayout.LayoutParams(0,-2,1));r.addView(tx);
    Switch sw=new Switch(this);sw.setChecked(true);r.addView(sw);body.addView(r);}
  }
-
  public int onStartCommand(Intent intent,int flags,int startId){
   sp=getSharedPreferences("float",MODE_PRIVATE);
   if(panel!=null){refreshBubble();return START_STICKY;}
   wm=(WindowManager)getSystemService(WINDOW_SERVICE);
   panel=col();panel.setGravity(Gravity.CENTER_HORIZONTAL);
-
-  ghost=t("🪄",24,"#FFFFFF");ghost.setGravity(Gravity.CENTER);
+  ghost=t("▶",26,"#FFFFFF");ghost.setGravity(Gravity.CENTER);
   panel.addView(ghost);refreshBubble();
-
   LinearLayout box=col();box.setBackground(bd("#F20A1622",18,"#263645"));
   box.setPadding(dp(14),dp(12),dp(14),dp(12));box.setVisibility(View.GONE);
   LinearLayout.LayoutParams bp=new LinearLayout.LayoutParams(dp(300),-2);
   bp.setMargins(0,dp(8),0,0);box.setLayoutParams(bp);
-
   LinearLayout head=row();
   head.addView(t("⚡ Game",18,"#FFFFFF"));
   TextView logo2=t("Ping",18,"#00E676");
@@ -183,7 +192,6 @@ public class FloatingService extends Service{
   TextView collapse=t("☰◂",17,"#FFFFFF");
   collapse.setOnClickListener(v->{open=false;box.setVisibility(View.GONE);});
   head.addView(collapse);box.addView(head);
-
   LinearLayout icons=row();icons.setGravity(Gravity.CENTER);
   String[] ic={"▤","🎚","⚙"};TextView[] iv=new TextView[3];
   for(int i=0;i<3;i++){final int idx=i;
@@ -196,23 +204,17 @@ public class FloatingService extends Service{
    iv[i]=v;icons.addView(v);
   }
   box.addView(icons);
-
   ScrollView scroll=new ScrollView(this);
   scroll.setVerticalScrollBarEnabled(true);
   scroll.setLayoutParams(new LinearLayout.LayoutParams(-1,dp(360)));
   body=col();body.setPadding(0,dp(8),0,0);
-  scroll.addView(body);
-  box.addView(scroll);
-
+  scroll.addView(body);box.addView(scroll);
   TextView bar=t("━━━",12,"#33424F");bar.setGravity(Gravity.CENTER);box.addView(bar);
-  panel.addView(box);
-  scenesTab(0);
-
+  panel.addView(box);scenesTab(0);
   WindowManager.LayoutParams p=new WindowManager.LayoutParams(-2,-2,
    WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
    WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE,PixelFormat.TRANSLUCENT);
   p.gravity=Gravity.TOP|Gravity.START;p.x=dp(16);p.y=dp(180);
-
   ghost.setOnTouchListener(new View.OnTouchListener(){
    int sx,sy;float tx,ty;boolean moved;long downAt;
    public boolean onTouch(View v,MotionEvent e){
@@ -233,7 +235,6 @@ public class FloatingService extends Service{
     return true;
    }
   });
-
   wm.addView(panel,p);
   return START_STICKY;
  }
