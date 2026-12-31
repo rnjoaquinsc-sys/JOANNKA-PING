@@ -1,11 +1,15 @@
 package com.joannka.ping;
 import android.app.*;import android.content.*;import android.graphics.*;import android.graphics.drawable.*;import android.os.*;import android.view.*;import android.widget.*;
-import org.json.*;
+import org.json.*;import java.util.*;
 public class FloatingService extends Service{
- WindowManager wm;LinearLayout panel,body;TextView ghost;boolean open=false,locked=false,counting=false;
- Handler handler=new Handler(Looper.getMainLooper());long startTime;
- double duration=2.0;boolean runUntil=false;int selectedScene=0;double frac=1;
- SharedPreferences sp;
+ WindowManager wm;LinearLayout body,box;boolean open=false,locked=false;
+ Handler handler=new Handler(Looper.getMainLooper());
+ double duration=2.0;boolean runUntil=false;int selectedScene=0;
+ SharedPreferences sp;List<Bubble> bubbles=new ArrayList<>();
+ class Bubble{
+  TextView view;WindowManager.LayoutParams p;SharedPreferences sp;
+  boolean counting=false;long startTime;double frac=1;Runnable tick;
+ }
  int dp(int v){return(int)(v*getResources().getDisplayMetrics().density);}
  GradientDrawable bg(String c,int r){GradientDrawable g=new GradientDrawable();g.setColor(Color.parseColor(c));g.setCornerRadius(dp(r));return g;}
  GradientDrawable bd(String c,int r,String s){GradientDrawable g=bg(c,r);g.setStroke(dp(1),Color.parseColor(s));return g;}
@@ -17,75 +21,107 @@ public class FloatingService extends Service{
   int c=Color.parseColor(hex);
   return Color.argb(pct*255/100,Color.red(c),Color.green(c),Color.blue(c));
  }
- String stopGlyph(){
-  String s=sp.getString("stopShape","⏸");
+ String stopGlyph(Bubble b){
+  String s=b.sp.getString("stopShape","⏸");
   if(s.equals("■"))return "■";
   if(s.equals("🚫"))return "⊘";
   return "❚❚";
  }
- void refreshBubble(){
-  if(ghost==null)return;
-  int shape=sp.getInt("shape",2);
+ void refreshBubble(Bubble b){
+  int shape=b.sp.getInt("shape",2);
   int radius=shape==0?0:shape==1?18:shape==2?60:8;
-  String effect=sp.getString("cdEffect","▦");
+  String effect=b.sp.getString("cdEffect","▦");
   boolean solid=effect.equals("▦"),pie=effect.equals("◐"),ring=effect.equals("◎");
   GradientDrawable g=new GradientDrawable();
-  if(counting&&solid)
-   g.setColor(withAlpha(sp.getString("animColor","#039BE5"),95));
-  else if(counting&&pie)
-   g.setColor(withAlpha(sp.getString("animColor","#039BE5"),(int)(20+75*frac)));
-  else
-   g.setColor(withAlpha(sp.getString("bgColor","#0A0F14"),sp.getInt("bgOpacity",80)));
+  if(b.counting&&solid)g.setColor(withAlpha(b.sp.getString("animColor","#039BE5"),95));
+  else if(b.counting&&pie)g.setColor(withAlpha(b.sp.getString("animColor","#039BE5"),(int)(20+75*b.frac)));
+  else g.setColor(withAlpha(b.sp.getString("bgColor","#0A0F14"),b.sp.getInt("bgOpacity",80)));
   g.setCornerRadius(dp(radius));
-  if(counting&&ring)
-   g.setStroke(dp(4),Color.parseColor(sp.getString("animColor","#039BE5")));
-  else
-   g.setStroke(dp(Math.max(1,sp.getInt("borderWidth",10)/5)),
-    withAlpha(sp.getString("borderColor","#FFFFFF"),sp.getInt("borderOpacity",80)));
-  ghost.setBackground(g);
-  int size=dp(40+sp.getInt("appSize",100)*44/100);
-  ghost.setLayoutParams(new LinearLayout.LayoutParams(size,size));
-  if(!counting){
-   ghost.setText("▶");ghost.setTextSize(26);
-   ghost.setTextColor(Color.parseColor(sp.getString("iconColor","#FFFFFF")));
+  if(b.counting&&ring)g.setStroke(dp(4),Color.parseColor(b.sp.getString("animColor","#039BE5")));
+  else g.setStroke(dp(Math.max(1,b.sp.getInt("borderWidth",10)/5)),
+   withAlpha(b.sp.getString("borderColor","#FFFFFF"),b.sp.getInt("borderOpacity",80)));
+  b.view.setBackground(g);
+  int size=dp(40+b.sp.getInt("appSize",100)*44/100);
+  if(b.p.width!=size){b.p.width=size;b.p.height=size;
+   if(wm!=null)wm.updateViewLayout(b.view,b.p);}
+  if(!b.counting){
+   b.view.setText("▶");b.view.setTextSize(26);
+   b.view.setTextColor(Color.parseColor(b.sp.getString("iconColor","#FFFFFF")));
   }
  }
- void vibrate(String key){
-  if(sp.getBoolean(key,true)){
+ void refreshAll(){for(Bubble b:bubbles)refreshBubble(b);}
+ void vibrate(Bubble b,String key){
+  if(b.sp.getBoolean(key,true)){
    Vibrator v=(Vibrator)getSystemService(VIBRATOR_SERVICE);
    if(v!=null)v.vibrate(60);
   }
  }
- void stopCount(){
-  counting=false;handler.removeCallbacks(tick);
-  refreshBubble();vibrate("Vibrate on Stop");
+ void stopCount(Bubble b){
+  b.counting=false;handler.removeCallbacks(b.tick);
+  refreshBubble(b);vibrate(b,"Vibrate on Stop");
  }
- void startCount(){
-  counting=true;frac=1;startTime=System.currentTimeMillis();
-  ghost.setTypeface(null,Typeface.BOLD);refreshBubble();vibrate("Vibrate on Start");
-  handler.removeCallbacks(tick);handler.post(tick);
+ void startCount(Bubble b){
+  b.counting=true;b.frac=1;b.startTime=System.currentTimeMillis();
+  b.view.setTypeface(null,Typeface.BOLD);refreshBubble(b);vibrate(b,"Vibrate on Start");
+  handler.removeCallbacks(b.tick);handler.post(b.tick);
  }
- Runnable tick=new Runnable(){public void run(){
-  if(!counting)return;
-  double elapsed=(System.currentTimeMillis()-startTime)/1000.0;
-  double left=duration-elapsed;
-  if(!runUntil&&left<=0){stopCount();return;}
-  frac=runUntil?1:Math.max(0,left/duration);
-  refreshBubble();
-  boolean iconOnly=runUntil||sp.getString("cdEffect","▦").equals("🚫");
-  if(iconOnly){
-   ghost.setText(stopGlyph());
-   ghost.setTextColor(Color.parseColor(sp.getString("stopColor","#FFFFFF")));
-   ghost.setTextSize(14+sp.getInt("stopSize",30)/2);
-  }else{
-   String dec=sp.getString("cdDecimals","3.68");
-   int places=dec.equals("3")?0:dec.equals("3.6")?1:2;
-   ghost.setTextColor(Color.WHITE);
-   ghost.setTextSize(10+Math.max(10,sp.getInt("cdFont",30))/3);
-   ghost.setText(String.format("%."+places+"f",left));
-  }
-  handler.postDelayed(this,50);
- }};
+ Bubble makeBubble(){
+  final Bubble b=new Bubble();
+  int idx=bubbles.size();
+  b.sp=getSharedPreferences(idx==0?"float":"float"+(idx+1),MODE_PRIVATE);
+  b.view=t("▶",26,"#FFFFFF");b.view.setGravity(Gravity.CENTER);
+  int size=dp(40+b.sp.getInt("appSize",100)*44/100);
+  b.p=new WindowManager.LayoutParams(size,size,
+   WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
+   WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE,PixelFormat.TRANSLUCENT);
+  b.p.gravity=Gravity.TOP|Gravity.START;
+  b.p.x=dp(16)+idx*dp(24);b.p.y=dp(180)+idx*dp(24);
+  b.tick=new Runnable(){public void run(){
+   if(!b.counting)return;
+   double elapsed=(System.currentTimeMillis()-b.startTime)/1000.0;
+   double left=duration-elapsed;
+   if(!runUntil&&left<=0){stopCount(b);return;}
+   b.frac=runUntil?1:Math.max(0,left/duration);
+   refreshBubble(b);
+   boolean iconOnly=runUntil||b.sp.getString("cdEffect","▦").equals("🚫");
+   if(iconOnly){
+    b.view.setText(stopGlyph(b));
+    b.view.setTextColor(Color.parseColor(b.sp.getString("stopColor","#FFFFFF")));
+    b.view.setTextSize(14+b.sp.getInt("stopSize",30)/2);
+   }else{
+    String dec=b.sp.getString("cdDecimals","3.68");
+    int places=dec.equals("3")?0:dec.equals("3.6")?1:2;
+    b.view.setTextColor(Color.WHITE);
+    b.view.setTextSize(10+Math.max(10,b.sp.getInt("cdFont",30))/3);
+    b.view.setText(String.format("%."+places+"f",left));
+   }
+   handler.postDelayed(this,50);
+  }};
+  b.view.setOnTouchListener(new View.OnTouchListener(){
+   int sx,sy;float tx,ty;boolean moved;long downAt;
+   public boolean onTouch(View v,MotionEvent e){
+    if(e.getAction()==MotionEvent.ACTION_DOWN){
+     sx=b.p.x;sy=b.p.y;tx=e.getRawX();ty=e.getRawY();moved=false;
+     downAt=System.currentTimeMillis();return true;}
+    if(e.getAction()==MotionEvent.ACTION_MOVE&&!locked){
+     int dx=(int)(e.getRawX()-tx),dy=(int)(e.getRawY()-ty);
+     if(Math.abs(dx)>8||Math.abs(dy)>8)moved=true;
+     b.p.x=sx+dx;b.p.y=sy+dy;wm.updateViewLayout(b.view,b.p);return true;}
+    if(e.getAction()==MotionEvent.ACTION_UP&&!moved){
+     if(System.currentTimeMillis()-downAt>500){
+      open=!open;box.setVisibility(open?View.VISIBLE:View.GONE);
+      WindowManager.LayoutParams bp=(WindowManager.LayoutParams)box.getLayoutParams();
+      bp.x=Math.max(0,b.p.x-dp(100));bp.y=b.p.y+b.p.height+dp(8);
+      wm.updateViewLayout(box,bp);
+     }else if(b.counting)stopCount(b);
+     else startCount(b);
+    }
+    return true;
+   }
+  });
+  bubbles.add(b);refreshBubble(b);wm.addView(b.view,b.p);
+  return b;
+ }
  int addCustomCards(){
   JSONArray arr;
   try{arr=new JSONArray(sp.getString("customScenes","[]"));}
@@ -181,7 +217,9 @@ public class FloatingService extends Service{
   Switch until=new Switch(this);until.setChecked(runUntil);
   until.setOnCheckedChangeListener((v,on)->{
    runUntil=on;
-   if(counting){startTime=System.currentTimeMillis();handler.removeCallbacks(tick);handler.post(tick);}
+   for(Bubble b:bubbles)if(b.counting){
+    b.startTime=System.currentTimeMillis();
+    handler.removeCallbacks(b.tick);handler.post(b.tick);}
   });
   r1.addView(until);body.addView(r1);
   LinearLayout r2=row();TextView b=t("Run Duration",17,"#FFFFFF");
@@ -199,7 +237,8 @@ public class FloatingService extends Service{
   SeekBar s2=new SeekBar(this);s2.setMax(100);s2.setProgress(sp.getInt("appSize",100));
   s2.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener(){
    public void onProgressChanged(SeekBar s,int p,boolean u){
-    pct.setText(p+"%");sp.edit().putInt("appSize",p).apply();refreshBubble();}
+    pct.setText(p+"%");
+    for(Bubble bb:bubbles){bb.sp.edit().putInt("appSize",p).apply();refreshBubble(bb);}}
    public void onStartTrackingTouch(SeekBar s){}public void onStopTrackingTouch(SeekBar s){}});
   body.addView(s2);
   LinearLayout r4=row();TextView d=t("Lock Button Position",17,"#FFFFFF");
@@ -222,17 +261,9 @@ public class FloatingService extends Service{
    tx.setLayoutParams(new LinearLayout.LayoutParams(0,-2,1));r.addView(tx);
    Switch sw=new Switch(this);sw.setChecked(true);r.addView(sw);body.addView(r);}
  }
- public int onStartCommand(Intent intent,int flags,int startId){
-  sp=getSharedPreferences("float",MODE_PRIVATE);
-  if(panel!=null){refreshBubble();scenesTab(0);return START_STICKY;}
-  wm=(WindowManager)getSystemService(WINDOW_SERVICE);
-  panel=col();panel.setGravity(Gravity.CENTER_HORIZONTAL);
-  ghost=t("▶",26,"#FFFFFF");ghost.setGravity(Gravity.CENTER);
-  panel.addView(ghost);refreshBubble();
-  LinearLayout box=col();box.setBackground(bd("#F20A1622",18,"#263645"));
+ void makeBox(){
+  box=col();box.setBackground(bd("#F20A1622",18,"#263645"));
   box.setPadding(dp(14),dp(12),dp(14),dp(12));box.setVisibility(View.GONE);
-  LinearLayout.LayoutParams bp=new LinearLayout.LayoutParams(dp(300),-2);
-  bp.setMargins(0,dp(8),0,0);box.setLayoutParams(bp);
   LinearLayout head=row();
   head.addView(t("⚡ Game",18,"#FFFFFF"));
   TextView logo2=t("Ping",18,"#00E676");
@@ -258,36 +289,29 @@ public class FloatingService extends Service{
   body=col();body.setPadding(0,dp(8),0,0);
   scroll.addView(body);box.addView(scroll);
   TextView bar=t("━━━",12,"#33424F");bar.setGravity(Gravity.CENTER);box.addView(bar);
-  panel.addView(box);scenesTab(0);
-  WindowManager.LayoutParams p=new WindowManager.LayoutParams(-2,-2,
+  scenesTab(0);
+  WindowManager.LayoutParams p=new WindowManager.LayoutParams(dp(300),-2,
    WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
    WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE,PixelFormat.TRANSLUCENT);
-  p.gravity=Gravity.TOP|Gravity.START;p.x=dp(16);p.y=dp(180);
-  ghost.setOnTouchListener(new View.OnTouchListener(){
-   int sx,sy;float tx,ty;boolean moved;long downAt;
-   public boolean onTouch(View v,MotionEvent e){
-    if(e.getAction()==MotionEvent.ACTION_DOWN){
-     sx=p.x;sy=p.y;tx=e.getRawX();ty=e.getRawY();moved=false;
-     downAt=System.currentTimeMillis();return true;}
-    if(e.getAction()==MotionEvent.ACTION_MOVE&&!locked){
-     int dx=(int)(e.getRawX()-tx),dy=(int)(e.getRawY()-ty);
-     if(Math.abs(dx)>8||Math.abs(dy)>8)moved=true;
-     p.x=sx+dx;p.y=sy+dy;wm.updateViewLayout(panel,p);return true;}
-    if(e.getAction()==MotionEvent.ACTION_UP&&!moved){
-     if(System.currentTimeMillis()-downAt>500){
-      open=!open;box.setVisibility(open?View.VISIBLE:View.GONE);
-      wm.updateViewLayout(panel,p);
-     }else if(counting)stopCount();
-     else startCount();
-    }
-    return true;
-   }
-  });
-  wm.addView(panel,p);
+  p.gravity=Gravity.TOP|Gravity.START;p.x=dp(16);p.y=dp(280);
+  wm.addView(box,p);
+ }
+ public int onStartCommand(Intent intent,int flags,int startId){
+  sp=getSharedPreferences("float",MODE_PRIVATE);
+  boolean add=intent!=null&&intent.getBooleanExtra("add",false);
+  if(wm==null){
+   wm=(WindowManager)getSystemService(WINDOW_SERVICE);
+   makeBox();makeBubble();
+  }else if(add){
+   makeBubble();
+  }else{
+   refreshAll();scenesTab(0);
+  }
   return START_STICKY;
  }
  public void onDestroy(){
-  handler.removeCallbacks(tick);
-  if(panel!=null)wm.removeView(panel);panel=null;super.onDestroy();
+  for(Bubble b:bubbles){handler.removeCallbacks(b.tick);wm.removeView(b.view);}
+  bubbles.clear();
+  if(box!=null)wm.removeView(box);box=null;wm=null;super.onDestroy();
  }
 }
