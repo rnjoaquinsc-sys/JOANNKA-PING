@@ -5,8 +5,12 @@ public class PingVpnService extends VpnService{
  ParcelFileDescriptor tun;Thread reader;volatile boolean running=false;
  ExecutorService pool=Executors.newCachedThreadPool();
  ExecutorService tcpPool=Executors.newSingleThreadExecutor();
+ ExecutorService udpPool=Executors.newSingleThreadExecutor();
+ ScheduledExecutorService sched=Executors.newSingleThreadScheduledExecutor();
  Map<String,DatagramSocket> sockets=new ConcurrentHashMap<>();
  Map<String,Conn> conns=new ConcurrentHashMap<>();
+ Map<String,Long> upNext=new ConcurrentHashMap<>();
+ Map<String,Long> downNext=new ConcurrentHashMap<>();
  int[] vals={0,0,60,60,25,25,1,1,0,0,0,0};
  Random rnd=new Random();
  long startAt=0;volatile boolean active=false;
@@ -69,6 +73,15 @@ public class PingVpnService extends VpnService{
  boolean bypassUdp(int serverPort){
   return serverPort==53||serverPort==443;
  }
+ long orderedAt(Map<String,Long> map,String key,long wait){
+  long now=System.currentTimeMillis();
+  synchronized(map){
+   long prev=map.containsKey(key)?map.get(key):0;
+   long at=Math.max(now+wait,prev);
+   map.put(key,at);
+   return at-now;
+  }
+ }
  public int onStartCommand(Intent intent,int flags,int startId){
   if(intent!=null&&intent.getBooleanExtra("stop",false)){stopVpn();return START_NOT_STICKY;}
   if(intent!=null&&intent.getBooleanExtra("reload",false)){
@@ -100,7 +113,7 @@ public class PingVpnService extends VpnService{
  void stopVpn(){
   running=false;active=false;
   for(DatagramSocket s:sockets.values())s.close();
-  sockets.clear();
+  sockets.clear();upNext.clear();downNext.clear();
   for(Conn c:conns.values()){c.closed=true;try{if(c.sock!=null)c.sock.close();}catch(Exception e){}}
   conns.clear();
   try{if(tun!=null)tun.close();}catch(Exception e){}
@@ -123,6 +136,7 @@ public class PingVpnService extends VpnService{
     byte[] packet=Arrays.copyOf(buf,len);
     int proto=protoOf(packet);
     if(proto==6)tcpPool.execute(()->handle(packet));
+    else if(proto==17)udpPool.execute(()->handle(packet));
     else pool.execute(()->handle(packet));
    }catch(Exception e){break;}
   }
@@ -163,26 +177,27 @@ public class PingVpnService extends VpnService{
   try{
    DatagramSocket sock=sockets.get(key);
    if(sock==null||sock.isClosed()){
-    synchronized(sockets){
-     sock=sockets.get(key);
-     if(sock==null||sock.isClosed()){
-      sock=new DatagramSocket();
-      try{sock.setReceiveBufferSize(1024*1024);}catch(Exception e){}
-      try{sock.setSendBufferSize(1024*1024);}catch(Exception e){}
-      protect(sock);
-      sockets.put(key,sock);
-      final DatagramSocket fs=sock;
-      final byte[] cip=srcIp.clone(),dip=dstIp.clone();
-      pool.execute(()->receiveLoop(fs,cip,srcPort,dip,dstPort,key,ver));
-     }
-    }
+    sock=new DatagramSocket();
+    try{sock.setReceiveBufferSize(1024*1024);}catch(Exception e){}
+    try{sock.setSendBufferSize(1024*1024);}catch(Exception e){}
+    protect(sock);
+    sockets.put(key,sock);
+    final DatagramSocket fs=sock;
+    final byte[] cip=srcIp.clone(),dip=dstIp.clone();
+    pool.execute(()->receiveLoop(fs,cip,srcPort,dip,dstPort,key,ver));
    }
    boolean bypass=bypassUdp(dstPort);
    if(!bypass&&lost(true))return;
    long wait=bypass?0:delayMs(true)+throttle(true,data.length);
-   if(wait>0)Thread.sleep(wait);
-   if(!running)return;
-   sock.send(new DatagramPacket(data,data.length,InetAddress.getByAddress(dstIp),dstPort));
+   long delay=orderedAt(upNext,key,wait);
+   final DatagramSocket fs=sock;
+   final byte[] fd=data,fdst=dstIp.clone();
+   sched.schedule(()->{
+    try{
+     if(running&&!fs.isClosed())
+      fs.send(new DatagramPacket(fd,fd.length,InetAddress.getByAddress(fdst),dstPort));
+    }catch(Exception e){}
+   },delay,TimeUnit.MILLISECONDS);
   }catch(Exception e){}
  }
  void receiveLoop(DatagramSocket sock,byte[] clientIp,int clientPort,
@@ -198,12 +213,10 @@ public class PingVpnService extends VpnService{
     byte[] fromIp=normalizeIp(dp.getAddress().getAddress(),ver);
     int fromPort=dp.getPort();
     long wait=bypass?0:delayMs(false)+throttle(false,data.length);
-    pool.execute(()->{
-     try{
-      if(wait>0)Thread.sleep(wait);
-      writeTun(buildUdp(fromIp,clientIp,fromPort,clientPort,data,ver));
-     }catch(Exception e){}
-    });
+    long delay=orderedAt(downNext,key,wait);
+    sched.schedule(()->{
+     if(running)writeTun(buildUdp(fromIp,clientIp,fromPort,clientPort,data,ver));
+    },delay,TimeUnit.MILLISECONDS);
    }catch(Exception e){break;}
   }
   sockets.remove(key,sock);
@@ -238,6 +251,7 @@ public class PingVpnService extends VpnService{
    Conn c=new Conn();
    c.clientIp=srcIp;c.dstIp=dstIp;c.clientPort=srcPort;c.dstPort=dstPort;c.ver=ver;
    c.clientSeq=seq+1;
+   if(payloadLen>0){c.queue.offer(payload);c.clientSeq+=payloadLen;}
    c.serverSeq=rnd.nextInt(100000000);
    c.clientAck=c.serverSeq+1;
    conns.put(key,c);
