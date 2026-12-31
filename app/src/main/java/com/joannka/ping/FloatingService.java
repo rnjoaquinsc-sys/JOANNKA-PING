@@ -4,7 +4,7 @@ import org.json.*;
 public class FloatingService extends Service{
  WindowManager wm;LinearLayout panel,body;TextView ghost;boolean open=false,locked=false,counting=false;
  Handler handler=new Handler(Looper.getMainLooper());long startTime;
- double duration=2.0;boolean runUntil=false;int selectedScene=0;
+ double duration=2.0;boolean runUntil=false;int selectedScene=0;double frac=1;
  SharedPreferences sp;
  int dp(int v){return(int)(v*getResources().getDisplayMetrics().density);}
  GradientDrawable bg(String c,int r){GradientDrawable g=new GradientDrawable();g.setColor(Color.parseColor(c));g.setCornerRadius(dp(r));return g;}
@@ -27,13 +27,21 @@ public class FloatingService extends Service{
   if(ghost==null)return;
   int shape=sp.getInt("shape",2);
   int radius=shape==0?0:shape==1?18:shape==2?60:8;
-  boolean effect=!sp.getString("cdEffect","▦").equals("🚫");
+  String effect=sp.getString("cdEffect","▦");
+  boolean solid=effect.equals("▦"),pie=effect.equals("◐"),ring=effect.equals("◎");
   GradientDrawable g=new GradientDrawable();
-  g.setColor(withAlpha(counting&&effect?sp.getString("animColor","#039BE5"):sp.getString("bgColor","#0A0F14"),
-   counting&&effect?95:sp.getInt("bgOpacity",80)));
+  if(counting&&solid)
+   g.setColor(withAlpha(sp.getString("animColor","#039BE5"),95));
+  else if(counting&&pie)
+   g.setColor(withAlpha(sp.getString("animColor","#039BE5"),(int)(20+75*frac)));
+  else
+   g.setColor(withAlpha(sp.getString("bgColor","#0A0F14"),sp.getInt("bgOpacity",80)));
   g.setCornerRadius(dp(radius));
-  g.setStroke(dp(Math.max(1,sp.getInt("borderWidth",10)/5)),
-   withAlpha(sp.getString("borderColor","#FFFFFF"),sp.getInt("borderOpacity",80)));
+  if(counting&&ring)
+   g.setStroke(dp(4),Color.parseColor(sp.getString("animColor","#039BE5")));
+  else
+   g.setStroke(dp(Math.max(1,sp.getInt("borderWidth",10)/5)),
+    withAlpha(sp.getString("borderColor","#FFFFFF"),sp.getInt("borderOpacity",80)));
   ghost.setBackground(g);
   int size=dp(40+sp.getInt("appSize",100)*44/100);
   ghost.setLayoutParams(new LinearLayout.LayoutParams(size,size));
@@ -53,26 +61,29 @@ public class FloatingService extends Service{
   refreshBubble();vibrate("Vibrate on Stop");
  }
  void startCount(){
-  counting=true;startTime=System.currentTimeMillis();
+  counting=true;frac=1;startTime=System.currentTimeMillis();
   ghost.setTypeface(null,Typeface.BOLD);refreshBubble();vibrate("Vibrate on Start");
   handler.removeCallbacks(tick);handler.post(tick);
  }
  Runnable tick=new Runnable(){public void run(){
   if(!counting)return;
-  if(runUntil){
+  double elapsed=(System.currentTimeMillis()-startTime)/1000.0;
+  double left=duration-elapsed;
+  if(!runUntil&&left<=0){stopCount();return;}
+  frac=runUntil?1:Math.max(0,left/duration);
+  refreshBubble();
+  boolean iconOnly=runUntil||sp.getString("cdEffect","▦").equals("🚫");
+  if(iconOnly){
    ghost.setText(stopGlyph());
    ghost.setTextColor(Color.parseColor(sp.getString("stopColor","#FFFFFF")));
    ghost.setTextSize(14+sp.getInt("stopSize",30)/2);
-   return;
+  }else{
+   String dec=sp.getString("cdDecimals","3.68");
+   int places=dec.equals("3")?0:dec.equals("3.6")?1:2;
+   ghost.setTextColor(Color.WHITE);
+   ghost.setTextSize(10+Math.max(10,sp.getInt("cdFont",30))/3);
+   ghost.setText(String.format("%."+places+"f",left));
   }
-  double elapsed=(System.currentTimeMillis()-startTime)/1000.0;
-  double left=duration-elapsed;
-  if(left<=0){stopCount();return;}
-  String dec=sp.getString("cdDecimals","3.68");
-  int places=dec.equals("3")?0:dec.equals("3.6")?1:2;
-  ghost.setTextColor(Color.WHITE);
-  ghost.setTextSize(10+Math.max(10,sp.getInt("cdFont",30))/3);
-  ghost.setText(String.format("%."+places+"f",left));
   handler.postDelayed(this,50);
  }};
  int addCustomCards(){
