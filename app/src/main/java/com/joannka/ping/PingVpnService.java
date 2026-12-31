@@ -92,7 +92,10 @@ public class PingVpnService extends VpnService{
    try{
     b.addAllowedApplication(game);
     String[] extra={"com.google.android.gms","com.android.vending",
-     "com.google.android.gsf","com.dts.freefireth","com.dts.freefiremax"};
+     "com.google.android.gsf","com.dts.freefireth","com.dts.freefiremax",
+     "com.google.android.webview","com.android.webview",
+     "com.android.chrome","com.chrome.beta","com.chrome.dev",
+     "com.facebook.katana","com.facebook.orca"};
     for(String pkg:extra){
      if(!pkg.equals(game)){
       try{b.addAllowedApplication(pkg);}catch(Exception e){}
