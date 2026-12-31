@@ -45,7 +45,9 @@ public class FloatingService extends Service{
   if(b.p.width!=size){b.p.width=size;b.p.height=size;
    if(wm!=null)wm.updateViewLayout(b.view,b.p);}
   if(!b.counting){
-   b.view.setText("▶");b.view.setTextSize(26);
+   String pi=b.sp.getString("playIcon","▶");
+   b.view.setText(pi);b.view.setSingleLine(true);
+   b.view.setTextSize(pi.length()>2?13:10+b.sp.getInt("playSize",72)*36/100);
    b.view.setTextColor(Color.parseColor(b.sp.getString("iconColor","#FFFFFF")));
   }
  }
