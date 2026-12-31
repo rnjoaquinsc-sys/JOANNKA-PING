@@ -68,13 +68,44 @@ public class MainActivity extends Activity{
                      {"⚡","Skill Cast Stability","Adds light jitter and ..."},
                      {"➤","High-Latency Duel","Simulates a high-lat..."},
                      {"◎","Movement and Posi...","Simulates unstable..."}};
+  String[][] values={
+   {"Login and Matchmaking",
+    "Uplink Bandwidth: 128 kbps\nDownlink Bandwidth: 256 kbps\n"+
+    "Uplink Latency: 180 ms\nDownlink Latency: 180 ms\n"+
+    "Uplink Jitter: 40 ms\nDownlink Jitter: 40 ms\n"+
+    "Uplink Packet Loss: 2%\nDownlink Packet Loss: 2%\n"+
+    "Continuous Loss: Off\nProtocol: ALL"},
+   {"Skill Cast Stability",
+    "Uplink Bandwidth: 0 kbps\nDownlink Bandwidth: 0 kbps\n"+
+    "Uplink Latency: 60 ms\nDownlink Latency: 60 ms\n"+
+    "Uplink Jitter: 25 ms\nDownlink Jitter: 25 ms\n"+
+    "Uplink Packet Loss: 1%\nDownlink Packet Loss: 1%\n"+
+    "Continuous Loss: Off\nProtocol: UDP"},
+   {"High-Latency Duel",
+    "Uplink Bandwidth: 0 kbps\nDownlink Bandwidth: 0 kbps\n"+
+    "Uplink Latency: 220 ms\nDownlink Latency: 220 ms\n"+
+    "Uplink Jitter: 30 ms\nDownlink Jitter: 30 ms\n"+
+    "Uplink Packet Loss: 0%\nDownlink Packet Loss: 0%\n"+
+    "Continuous Loss: Off\nProtocol: UDP"},
+   {"Movement and Positioning",
+    "Uplink Bandwidth: 0 kbps\nDownlink Bandwidth: 0 kbps\n"+
+    "Uplink Latency: 120 ms\nDownlink Latency: 120 ms\n"+
+    "Uplink Jitter: 70 ms\nDownlink Jitter: 70 ms\n"+
+    "Uplink Packet Loss: 3%\nDownlink Packet Loss: 3%\n"+
+    "Continuous Loss: Off\nProtocol: UDP"}};
   LinearLayout[] cards=new LinearLayout[scenes.length];
   for(int i=0;i<scenes.length;i++){
    LinearLayout c=card();cards[i]=c;LinearLayout r=row();r.addView(icon(scenes[i][0],i==0));
    LinearLayout tx=col();tx.setPadding(dp(12),0,0,0);tx.setLayoutParams(new LinearLayout.LayoutParams(0,-2,1));
    tx.addView(one(scenes[i][1]+"  ♛",17,"#E8F1F8"));tx.addView(one(scenes[i][2],14,"#63798C"));r.addView(tx);
-   r.addView(t("⋮",20,"#63798C"));c.addView(r);
+   TextView dots=t("⋮",24,"#B9CBD8");dots.setGravity(Gravity.CENTER);
+   dots.setPadding(dp(10),dp(6),dp(4),dp(6));
    final int idx=i;
+   dots.setOnClickListener(v->new AlertDialog.Builder(this)
+    .setTitle(values[idx][0])
+    .setMessage(values[idx][1])
+    .setPositiveButton("OK",null).show());
+   r.addView(dots);c.addView(r);
    c.setOnClickListener(v->{for(int j=0;j<cards.length;j++)
      cards[j].setBackground(bd(j==idx?"#0A2018":"#141E28",16,j==idx?"#00E676":"#33424F"));});
    if(i==0)c.setBackground(bd("#0A2018",16,"#00E676"));
