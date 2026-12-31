@@ -28,6 +28,7 @@ public class PingVpnService extends VpnService{
   Socket sock;OutputStream out;
   byte[] clientIp,dstIp;int clientPort,dstPort,ver;
   long clientSeq,serverSeq;volatile long clientAck=0;
+  volatile int clientWindow=65535,windowScale=0;
   boolean connected=false,closed=false;
   long upBytes=0,downBytes=0;
   BlockingQueue<byte[]> queue=new LinkedBlockingQueue<>();
@@ -284,6 +285,20 @@ public class PingVpnService extends VpnService{
   }
   sockets.remove(key,sock);
  }
+ int parseWindowScale(byte[] p,int ihl,int dataOff){
+  int i=ihl+20,end=ihl+dataOff;
+  while(i<end){
+   int kind=p[i]&0xFF;
+   if(kind==0)break;
+   if(kind==1){i++;continue;}
+   if(i+1>=end)break;
+   int len=p[i+1]&0xFF;
+   if(len<2)break;
+   if(kind==3&&len==3&&i+2<end)return Math.min(14,p[i+2]&0xFF);
+   i+=len;
+  }
+  return 0;
+ }
  void handleTcp(byte[] p,int ihl,byte[] srcIp,byte[] dstIp,int ver){
   if(p.length<ihl+20)return;
   int srcPort=((p[ihl]&0xFF)<<8)|(p[ihl+1]&0xFF);
@@ -292,6 +307,7 @@ public class PingVpnService extends VpnService{
   long ackNum=ByteBuffer.wrap(p,ihl+8,4).getInt()&0xFFFFFFFFL;
   int dataOff=((p[ihl+12]>>4)&0xF)*4;
   int flags=p[ihl+13]&0xFF;
+  int window=((p[ihl+14]&0xFF)<<8)|(p[ihl+15]&0xFF);
   int payloadOff=ihl+dataOff;
   int payloadLen=p.length-payloadOff;
   if(payloadLen<0)return;
@@ -313,6 +329,8 @@ public class PingVpnService extends VpnService{
    if(old!=null){conns.remove(key);old.closed=true;try{if(old.sock!=null)old.sock.close();}catch(Exception e){}}
    Conn c=new Conn();
    c.clientIp=srcIp;c.dstIp=dstIp;c.clientPort=srcPort;c.dstPort=dstPort;c.ver=ver;
+   c.clientWindow=window;
+   c.windowScale=parseWindowScale(p,ihl,dataOff);
    c.clientSeq=seq+1;
    if(payloadLen>0){c.queue.offer(payload);c.clientSeq+=payloadLen;}
    c.serverSeq=rnd.nextInt(100000000);
@@ -339,6 +357,7 @@ public class PingVpnService extends VpnService{
   }
   Conn c=conns.get(key);
   if(c==null)return;
+  c.clientWindow=window;
   if(ack&&ackNum>c.clientAck)c.clientAck=ackNum;
   if(payloadLen>0){
    synchronized(c){
@@ -386,9 +405,13 @@ public class PingVpnService extends VpnService{
     int off=0;
     while(off<data.length){
      int chunk=Math.min(1000,data.length-off);
-     long limit=System.currentTimeMillis()+3000;
-     while(running&&!c.closed&&c.serverSeq-c.clientAck>30000
-      &&System.currentTimeMillis()<limit)Thread.sleep(10);
+     long limit=System.currentTimeMillis()+15000;
+     while(running&&!c.closed&&System.currentTimeMillis()<limit){
+      long effWin=(long)c.clientWindow<<c.windowScale;
+      long unacked=c.serverSeq-c.clientAck;
+      if(unacked+chunk<=Math.max(1000,effWin))break;
+      Thread.sleep(5);
+     }
      byte[] part=Arrays.copyOfRange(data,off,off+chunk);
      long s;
      synchronized(c){s=c.serverSeq;c.serverSeq+=chunk;}
