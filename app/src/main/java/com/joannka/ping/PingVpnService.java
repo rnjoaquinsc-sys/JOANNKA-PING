@@ -89,6 +89,13 @@ public class PingVpnService extends VpnService{
   try{
    if(!game.isEmpty()&&!game.equals(getPackageName())){
     b.addAllowedApplication(game);onlyGame=true;
+    String[] extra={"com.google.android.gms","com.android.vending",
+     "com.google.android.gsf","com.dts.freefireth","com.dts.freefiremax"};
+    for(String pkg:extra){
+     if(!pkg.equals(game)){
+      try{b.addAllowedApplication(pkg);}catch(Exception e){}
+     }
+    }
    }
   }catch(Exception e){onlyGame=false;}
   if(!onlyGame){
