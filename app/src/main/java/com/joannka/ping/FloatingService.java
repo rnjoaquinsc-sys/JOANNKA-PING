@@ -157,7 +157,7 @@ public class FloatingService extends Service{
   LinearLayout tabs=row();String[] names={"All","System","Custom"};
   for(int i=0;i<3;i++){final int idx=i;
    TextView tab=t(names[i],16,i==filter?"#FFFFFF":"#8FA6B5");tab.setGravity(Gravity.CENTER);
-   tab.setBackground(bg(i==filter?"#00D65F":"#1B2733",8));
+   tab.setBackground(bg(i==filter?"#FF073A":"#1B2733",8));
    LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-2,-2);p.setMargins(0,0,dp(8),dp(10));
    tab.setLayoutParams(p);tab.setPadding(dp(14),dp(6),dp(14),dp(6));
    tab.setOnClickListener(v->scenesTab(idx));tabs.addView(tab);
@@ -194,17 +194,17 @@ public class FloatingService extends Service{
   String[][] scenes=filter==1?system:all;
   for(int i=0;i<scenes.length;i++){final int idx=i;
    boolean sel=i==selectedScene;
-   LinearLayout c=col();c.setBackground(bd("#121E29",12,sel?"#00E676":"#263645"));
+   LinearLayout c=col();c.setBackground(bd("#121E29",12,sel?"#FF073A":"#263645"));
    c.setPadding(dp(10),dp(8),dp(10),dp(8));
    LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,-2);p.setMargins(0,0,0,dp(8));
    c.setLayoutParams(p);
    LinearLayout r=row();
    TextView ic=t(scenes[i][0],16,"#FFFFFF");ic.setGravity(Gravity.CENTER);
-   ic.setBackground(bg(sel?"#00C853":"#2A3947",8));
+   ic.setBackground(bg(sel?"#FF073A":"#2A3947",8));
    ic.setLayoutParams(new LinearLayout.LayoutParams(dp(34),dp(34)));r.addView(ic);
    TextView name=t(scenes[i][1]+"  ♛",17,"#FFFFFF");
    name.setLayoutParams(new LinearLayout.LayoutParams(0,-2,1));r.addView(name);
-   if(sel)r.addView(t("✓",16,"#00E676"));
+   if(sel)r.addView(t("✓",16,"#FF073A"));
    c.addView(r);
    TextView desc=t(scenes[i][2],15,"#63798C");desc.setPadding(dp(42),0,0,0);c.addView(desc);
    c.setOnClickListener(v->{selectedScene=idx;scenesTab(filter);});
@@ -268,7 +268,7 @@ public class FloatingService extends Service{
   box.setPadding(dp(14),dp(12),dp(14),dp(12));box.setVisibility(View.GONE);
   LinearLayout head=row();
   head.addView(t("⚡ Game",18,"#FFFFFF"));
-  TextView logo2=t("Ping",18,"#00E676");
+  TextView logo2=t("Ping",18,"#FF073A");
   logo2.setLayoutParams(new LinearLayout.LayoutParams(0,-2,1));head.addView(logo2);
   TextView collapse=t("☰◂",17,"#FFFFFF");
   collapse.setOnClickListener(v->{open=false;box.setVisibility(View.GONE);});
@@ -276,10 +276,10 @@ public class FloatingService extends Service{
   LinearLayout icons=row();icons.setGravity(Gravity.CENTER);
   String[] ic={"▤","🎚","⚙"};TextView[] iv=new TextView[3];
   for(int i=0;i<3;i++){final int idx=i;
-   TextView v=t(ic[i],19,i==0?"#00E676":"#8FA6B5");v.setGravity(Gravity.CENTER);
+   TextView v=t(ic[i],19,i==0?"#FF073A":"#8FA6B5");v.setGravity(Gravity.CENTER);
    v.setLayoutParams(new LinearLayout.LayoutParams(0,-2,1));
    v.setOnClickListener(x->{
-    for(int j=0;j<3;j++)iv[j].setTextColor(Color.parseColor(j==idx?"#00E676":"#8FA6B5"));
+    for(int j=0;j<3;j++)iv[j].setTextColor(Color.parseColor(j==idx?"#FF073A":"#8FA6B5"));
     if(idx==0)scenesTab(0);else if(idx==1)controlTab();else settingsTab();
    });
    iv[i]=v;icons.addView(v);
