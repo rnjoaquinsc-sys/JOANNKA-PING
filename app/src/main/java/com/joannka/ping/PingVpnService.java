@@ -151,6 +151,31 @@ public class PingVpnService extends VpnService{
   if(p.length<off)return;
   if(protocol==17)handleUdp(p,off,srcIp,dstIp,ver);
   else if(protocol==6)handleTcp(p,off,srcIp,dstIp,ver);
+  else if(protocol==1||protocol==58)handleIcmp(p,off,srcIp,dstIp,ver,protocol);
+ }
+ void handleIcmp(byte[] p,int off,byte[] srcIp,byte[] dstIp,int ver,int protocol){
+  if(p.length<off+8)return;
+  int type=p[off]&0xFF;
+  boolean echo=(ver==4&&type==8)||(ver==6&&type==128);
+  if(!echo)return;
+  if(lost(true)||lost(false))return;
+  byte[] seg=Arrays.copyOfRange(p,off,p.length);
+  seg[0]=(byte)(ver==4?0:129);
+  seg[1]=0;seg[2]=0;seg[3]=0;
+  int cs=ver==6?pseudoChecksum(dstIp,srcIp,58,seg,ver)
+               :checksum(seg,0,seg.length);
+  seg[2]=(byte)(cs>>8);seg[3]=(byte)cs;
+  try{
+   String ip=InetAddress.getByAddress(dstIp).getHostAddress();
+   String cmd=ver==6?"/system/bin/ping6":"/system/bin/ping";
+   Process proc=new ProcessBuilder(cmd,"-c","1","-W","2",ip)
+    .redirectErrorStream(true).start();
+   proc.getInputStream().close();
+   if(proc.waitFor()!=0)return;
+   long wait=delayMs(true)+delayMs(false);
+   if(wait>0)Thread.sleep(wait);
+   writeTun(buildIp(dstIp,srcIp,protocol,seg,ver));
+  }catch(Exception e){}
  }
  byte[] normalizeIp(byte[] ip,int ver){
   if(ver==4&&ip.length==16)return Arrays.copyOfRange(ip,12,16);
