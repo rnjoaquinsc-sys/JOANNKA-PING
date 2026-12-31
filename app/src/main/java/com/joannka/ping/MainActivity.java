@@ -36,6 +36,7 @@ public class MainActivity extends Activity{
    openFloat();
    Intent i=new Intent(this,PingVpnService.class);
    i.putExtra("active",false);
+   i.putExtra("startVpn",true);
    startService(i);
   }
  }
@@ -49,6 +50,7 @@ public class MainActivity extends Activity{
    openFloat();
    Intent i=new Intent(this,PingVpnService.class);
    i.putExtra("active",false);
+   i.putExtra("startVpn",true);
    startService(i);
   }
  }
