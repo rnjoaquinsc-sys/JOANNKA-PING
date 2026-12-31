@@ -85,11 +85,6 @@ public class MainActivity extends Activity{
   more.setOnClickListener(v->startActivity(new Intent(this,SceneSettingsActivity.class)));
   root.addView(more);
   TextView fbc=one("Floating Button Control",20,"#FFFFFF");fbc.setPadding(0,dp(22),0,dp(10));root.addView(fbc);
-  LinearLayout fb1=card();LinearLayout fr1=row();fr1.addView(icon("👻",false));
-  TextView ft1=one("Floating Button 1",16,"#E8F1F8");ft1.setPadding(dp(12),0,0,0);
-  ft1.setLayoutParams(new LinearLayout.LayoutParams(0,-2,1));fr1.addView(ft1);
-  Switch sw=new Switch(this);fr1.addView(sw);fb1.addView(fr1);root.addView(fb1);
-  sw.setOnCheckedChangeListener((v,on)->{if(on)openFloat();else stopService(new Intent(this,FloatingService.class));});
   TextView addFb=one("＋   Add Floating Button",16,"#D7E6F0");addFb.setGravity(Gravity.CENTER);
   addFb.setBackground(bd("#141E28",16,"#33424F"));addFb.setPadding(0,dp(15),0,dp(15));
   addFb.setOnClickListener(v->openFloat());root.addView(addFb);
