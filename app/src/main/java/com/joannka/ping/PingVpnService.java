@@ -165,10 +165,10 @@ public class PingVpnService extends VpnService{
   int cs=ver==6?pseudoChecksum(dstIp,srcIp,58,seg,ver)
                :checksum(seg,0,seg.length);
   seg[2]=(byte)(cs>>8);seg[3]=(byte)cs;
-  long wait=delayMs(true)+delayMs(false);
+  long wait=30+rnd.nextInt(20)+delayMs(true)+delayMs(false);
   pool.execute(()->{
    try{
-    if(wait>0)Thread.sleep(wait);
+    Thread.sleep(wait);
     writeTun(buildIp(dstIp,srcIp,protocol,seg,ver));
    }catch(Exception e){}
   });
