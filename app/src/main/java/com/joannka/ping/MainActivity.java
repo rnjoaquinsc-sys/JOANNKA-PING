@@ -43,8 +43,22 @@ public class MainActivity extends Activity{
   LinearLayout head=row();
   TextView menu=t("☰",18,"#B9CBD8");menu.setGravity(Gravity.CENTER);menu.setBackground(bg("#263645",30));
   menu.setLayoutParams(new LinearLayout.LayoutParams(dp(44),dp(44)));head.addView(menu);
-  TextView logo=one("Ⓖ GamePing",21,"#FFFFFF");logo.setGravity(Gravity.CENTER);
+  TextView logo=one("🔥 JOANNKA PING 🔥",20,"#FF073A");
+  logo.setGravity(Gravity.CENTER);
+  logo.setTypeface(null,Typeface.BOLD_ITALIC);
   logo.setLayoutParams(new LinearLayout.LayoutParams(0,-2,1));head.addView(logo);
+  Handler flameH=new Handler(Looper.getMainLooper());
+  String[] flames={"🔥 JOANNKA PING 🔥","♨ JOANNKA PING ♨",
+                   "🔥 JOANNKA PING ♨","♨ JOANNKA PING 🔥"};
+  int[] glow={18,26,14,30};
+  final int[] fi={0};
+  flameH.post(new Runnable(){public void run(){
+   logo.setText(flames[fi[0]%4]);
+   logo.setShadowLayer(glow[fi[0]%4],0,0,Color.parseColor("#FF073A"));
+   logo.setTextColor(Color.parseColor(fi[0]%2==0?"#FF073A":"#FF4D6D"));
+   fi[0]++;
+   flameH.postDelayed(this,220);
+  }});
   TextView crown=t("♛",20,"#3A2A00");crown.setGravity(Gravity.CENTER);crown.setBackground(bg("#FFB74D",30));
   crown.setLayoutParams(new LinearLayout.LayoutParams(dp(44),dp(44)));head.addView(crown);root.addView(head);
   LinearLayout selHead=row();selHead.setPadding(0,dp(20),0,dp(10));
