@@ -1,5 +1,6 @@
 package com.joannka.ping;
 import android.app.*;import android.content.*;import android.graphics.*;import android.graphics.drawable.*;import android.os.*;import android.view.*;import android.widget.*;
+import org.json.*;
 public class FloatingService extends Service{
  WindowManager wm;LinearLayout panel,body;TextView ghost;boolean open=false,locked=false,counting=false;
  Handler handler=new Handler(Looper.getMainLooper());long startTime;
@@ -74,6 +75,33 @@ public class FloatingService extends Service{
   ghost.setText(String.format("%."+places+"f",left));
   handler.postDelayed(this,50);
  }};
+ int addCustomCards(){
+  JSONArray arr;
+  try{arr=new JSONArray(sp.getString("customScenes","[]"));}
+  catch(Exception e){arr=new JSONArray();}
+  for(int i=0;i<arr.length();i++){
+   try{
+    JSONObject o=arr.getJSONObject(i);
+    String nm=o.optString("name");String ds=o.optString("desc");
+    if(nm.length()>10)nm=nm.substring(0,10)+"...";
+    if(ds.length()>24)ds=ds.substring(0,24)+"...";
+    LinearLayout c=col();c.setBackground(bd("#121E29",12,"#263645"));
+    c.setPadding(dp(10),dp(8),dp(10),dp(8));
+    LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,-2);p.setMargins(0,0,0,dp(8));
+    c.setLayoutParams(p);
+    LinearLayout r=row();
+    TextView ic=t("★",16,"#FFFFFF");ic.setGravity(Gravity.CENTER);
+    ic.setBackground(bg("#2A3947",8));
+    ic.setLayoutParams(new LinearLayout.LayoutParams(dp(34),dp(34)));r.addView(ic);
+    TextView name=t(nm+"  ♛",17,"#FFFFFF");
+    name.setLayoutParams(new LinearLayout.LayoutParams(0,-2,1));r.addView(name);
+    c.addView(r);
+    TextView desc=t(ds,15,"#63798C");desc.setPadding(dp(42),0,0,0);c.addView(desc);
+    body.addView(c);
+   }catch(Exception e){}
+  }
+  return arr.length();
+ }
  void scenesTab(int filter){
   body.removeAllViews();
   body.addView(t("Game Scenes",20,"#FFFFFF"));
@@ -87,12 +115,17 @@ public class FloatingService extends Service{
   }
   body.addView(tabs);
   if(filter==2){
+   int n=addCustomCards();
    TextView plus=t("＋",20,"#FFFFFF");plus.setGravity(Gravity.CENTER);
    plus.setBackground(bd("#1B2733",30,"#63798C"));
    LinearLayout.LayoutParams pp=new LinearLayout.LayoutParams(dp(44),dp(44));
    pp.gravity=Gravity.CENTER_HORIZONTAL;plus.setLayoutParams(pp);body.addView(plus);
+   plus.setOnClickListener(v->{
+    Intent i=new Intent(this,SceneSettingsActivity.class);
+    i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);startActivity(i);
+   });
    body.addView(t("Add Custom\nScene",22,"#FFFFFF"));
-   body.addView(t("You haven't created\nany custom scenes",16,"#8FA6B5"));
+   if(n==0)body.addView(t("You haven't created\nany custom scenes",16,"#8FA6B5"));
    return;
   }
   String[][] all={{"♡","Login an...","Simulates a slow ..."},
@@ -128,6 +161,7 @@ public class FloatingService extends Service{
    c.setOnClickListener(v->{selectedScene=idx;scenesTab(filter);});
    body.addView(c);
   }
+  if(filter==0)addCustomCards();
  }
  void controlTab(){
   body.removeAllViews();
@@ -179,7 +213,7 @@ public class FloatingService extends Service{
  }
  public int onStartCommand(Intent intent,int flags,int startId){
   sp=getSharedPreferences("float",MODE_PRIVATE);
-  if(panel!=null){refreshBubble();return START_STICKY;}
+  if(panel!=null){refreshBubble();scenesTab(0);return START_STICKY;}
   wm=(WindowManager)getSystemService(WINDOW_SERVICE);
   panel=col();panel.setGravity(Gravity.CENTER_HORIZONTAL);
   ghost=t("▶",26,"#FFFFFF");ghost.setGravity(Gravity.CENTER);
