@@ -41,6 +41,7 @@ public class FloatingService extends Service{
   else g.setStroke(dp(Math.max(1,b.sp.getInt("borderWidth",10)/5)),
    withAlpha(b.sp.getString("borderColor","#FFFFFF"),b.sp.getInt("borderOpacity",80)));
   b.view.setBackground(g);
+  b.view.setAlpha(Math.max(10,b.sp.getInt("bubbleAlpha",100))/100f);
   int size=dp(40+b.sp.getInt("appSize",100)*44/100);
   if(b.p.width!=size){b.p.width=size;b.p.height=size;
    if(wm!=null)wm.updateViewLayout(b.view,b.p);}
@@ -115,7 +116,7 @@ public class FloatingService extends Service{
       for(Bubble bb:bubbles)bb.view.setVisibility(View.GONE);
       box.setVisibility(View.VISIBLE);
       WindowManager.LayoutParams bp=(WindowManager.LayoutParams)box.getLayoutParams();
-      bp.x=Math.max(0,b.p.x-dp(100));bp.y=Math.max(0,b.p.y-dp(20));
+      bp.x=Math.max(0,b.p.x-dp(80));bp.y=Math.max(0,b.p.y-dp(20));
       wm.updateViewLayout(box,bp);
      }else if(b.counting)stopCount(b);
      else startCount(b);
@@ -245,6 +246,16 @@ public class FloatingService extends Service{
     for(Bubble bb:bubbles){bb.sp.edit().putInt("appSize",p).apply();refreshBubble(bb);}}
    public void onStartTrackingTouch(SeekBar s){}public void onStopTrackingTouch(SeekBar s){}});
   body.addView(s2);
+  LinearLayout r5=row();TextView e=t("Bubble Transparency",17,"#FFFFFF");
+  e.setLayoutParams(new LinearLayout.LayoutParams(0,-2,1));r5.addView(e);
+  TextView alphaPct=t(sp.getInt("bubbleAlpha",100)+"%",16,"#8FA6B5");r5.addView(alphaPct);body.addView(r5);
+  SeekBar s3=new SeekBar(this);s3.setMax(100);s3.setProgress(sp.getInt("bubbleAlpha",100));
+  s3.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener(){
+   public void onProgressChanged(SeekBar s,int p,boolean u){
+    alphaPct.setText(p+"%");
+    for(Bubble bb:bubbles){bb.sp.edit().putInt("bubbleAlpha",p).apply();refreshBubble(bb);}}
+   public void onStartTrackingTouch(SeekBar s){}public void onStopTrackingTouch(SeekBar s){}});
+  body.addView(s3);
   LinearLayout r4=row();TextView d=t("Lock Button Position",17,"#FFFFFF");
   d.setLayoutParams(new LinearLayout.LayoutParams(0,-2,1));r4.addView(d);
   Switch lock=new Switch(this);lock.setChecked(locked);
@@ -292,7 +303,7 @@ public class FloatingService extends Service{
    open=false;box.setVisibility(View.GONE);
    WindowManager.LayoutParams bp=(WindowManager.LayoutParams)box.getLayoutParams();
    if(panelOwner!=null){
-    panelOwner.p.x=Math.max(0,bp.x+dp(100));
+    panelOwner.p.x=Math.max(0,bp.x+dp(80));
     panelOwner.p.y=Math.max(0,bp.y);
     wm.updateViewLayout(panelOwner.view,panelOwner.p);
    }
@@ -313,12 +324,12 @@ public class FloatingService extends Service{
   box.addView(icons);
   ScrollView scroll=new ScrollView(this);
   scroll.setVerticalScrollBarEnabled(true);
-  scroll.setLayoutParams(new LinearLayout.LayoutParams(-1,dp(360)));
+  scroll.setLayoutParams(new LinearLayout.LayoutParams(-1,dp(270)));
   body=col();body.setPadding(0,dp(8),0,0);
   scroll.addView(body);box.addView(scroll);
   TextView bar=t("━━━",12,"#33424F");bar.setGravity(Gravity.CENTER);box.addView(bar);dragPanel(bar);
   scenesTab(0);
-  WindowManager.LayoutParams p=new WindowManager.LayoutParams(dp(300),-2,
+  WindowManager.LayoutParams p=new WindowManager.LayoutParams(dp(245),-2,
    WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
    WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE,PixelFormat.TRANSLUCENT);
   p.gravity=Gravity.TOP|Gravity.START;p.x=dp(16);p.y=dp(280);
