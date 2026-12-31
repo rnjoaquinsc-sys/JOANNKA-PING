@@ -23,7 +23,8 @@ public class PingVpnService extends VpnService{
  class Conn{
   Socket sock;OutputStream out;
   byte[] clientIp,dstIp;int clientPort,dstPort;
-  long clientSeq,serverSeq;boolean connected=false,closed=false;
+  long clientSeq,serverSeq;volatile long clientAck=0;
+  boolean connected=false,closed=false;
   ByteArrayOutputStream pending=new ByteArrayOutputStream();
  }
  void loadVals(){
@@ -190,6 +191,7 @@ public class PingVpnService extends VpnService{
   int srcPort=((p[ihl]&0xFF)<<8)|(p[ihl+1]&0xFF);
   int dstPort=((p[ihl+2]&0xFF)<<8)|(p[ihl+3]&0xFF);
   long seq=ByteBuffer.wrap(p,ihl+4,4).getInt()&0xFFFFFFFFL;
+  long ackNum=ByteBuffer.wrap(p,ihl+8,4).getInt()&0xFFFFFFFFL;
   int dataOff=((p[ihl+12]>>4)&0xF)*4;
   int flags=p[ihl+13]&0xFF;
   int payloadOff=ihl+dataOff;
@@ -218,6 +220,7 @@ public class PingVpnService extends VpnService{
    c.clientIp=srcIp;c.dstIp=dstIp;c.clientPort=srcPort;c.dstPort=dstPort;
    c.clientSeq=seq+1;
    c.serverSeq=rnd.nextInt(100000000);
+   c.clientAck=c.serverSeq+1;
    conns.put(key,c);
    long isn=c.serverSeq;c.serverSeq=isn+1;
    writeTun(buildTcp(dstIp,srcIp,dstPort,srcPort,isn,c.clientSeq,0x12,new byte[0]));
@@ -240,6 +243,7 @@ public class PingVpnService extends VpnService{
   }
   Conn c=conns.get(key);
   if(c==null)return;
+  if(ack&&ackNum>c.clientAck)c.clientAck=ackNum;
   if(payloadLen>0){
    if(seq+payloadLen>c.clientSeq){
     int skip=(int)Math.max(0,c.clientSeq-seq);
@@ -277,6 +281,7 @@ public class PingVpnService extends VpnService{
     int off=0;
     while(off<data.length){
      int chunk=Math.min(1200,data.length-off);
+     while(running&&!c.closed&&c.serverSeq-c.clientAck>30000)Thread.sleep(10);
      byte[] part=Arrays.copyOfRange(data,off,off+chunk);
      long s;
      synchronized(c){s=c.serverSeq;c.serverSeq+=chunk;}
@@ -324,12 +329,15 @@ public class PingVpnService extends VpnService{
  }
  byte[] buildTcp(byte[] src,byte[] dst,int srcPort,int dstPort,
   long seq,long ack,int flags,byte[] data){
-  ByteBuffer bb=ByteBuffer.allocate(20+data.length);
+  boolean syn=(flags&0x02)!=0;
+  int head=syn?24:20;
+  ByteBuffer bb=ByteBuffer.allocate(head+data.length);
   bb.putShort((short)srcPort);bb.putShort((short)dstPort);
   bb.putInt((int)seq);bb.putInt((int)ack);
-  bb.put((byte)0x50);bb.put((byte)flags);
+  bb.put((byte)(syn?0x60:0x50));bb.put((byte)flags);
   bb.putShort((short)65535);
   bb.putShort((short)0);bb.putShort((short)0);
+  if(syn){bb.put((byte)2);bb.put((byte)4);bb.putShort((short)1200);}
   bb.put(data);
   byte[] seg=bb.array();
   int cs=tcpChecksum(src,dst,seg);
