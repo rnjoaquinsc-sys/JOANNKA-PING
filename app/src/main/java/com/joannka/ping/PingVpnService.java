@@ -26,6 +26,7 @@ public class PingVpnService extends VpnService{
   long clientSeq,serverSeq;volatile long clientAck=0;
   boolean connected=false,closed=false;
   BlockingQueue<byte[]> queue=new LinkedBlockingQueue<>();
+  TreeMap<Long,byte[]> pending=new TreeMap<>();
  }
  void loadVals(){
   SharedPreferences sp=getSharedPreferences("float",MODE_PRIVATE);
@@ -111,14 +112,6 @@ public class PingVpnService extends VpnService{
   if(ver==4)return p[9]&0xFF;
   return 0;
  }
- boolean isAckOnly(byte[] p){
-  if(protoOf(p)!=6)return false;
-  int off=(p[0]&0xF)*4;
-  if(p.length<off+20)return false;
-  int dataOff=((p[off+12]>>4)&0xF)*4;
-  int flags=p[off+13]&0xFF;
-  return p.length<=off+dataOff&&(flags&0x07)==0;
- }
  void readLoop(){
   ParcelFileDescriptor t=tun;if(t==null)return;
   FileInputStream in=new FileInputStream(t.getFileDescriptor());
@@ -129,8 +122,7 @@ public class PingVpnService extends VpnService{
     if(len<=0)continue;
     byte[] packet=Arrays.copyOf(buf,len);
     int proto=protoOf(packet);
-    if(proto==6&&isAckOnly(packet))handle(packet);
-    else if(proto==6)tcpPool.execute(()->handle(packet));
+    if(proto==6)tcpPool.execute(()->handle(packet));
     else pool.execute(()->handle(packet));
    }catch(Exception e){break;}
   }
@@ -270,12 +262,20 @@ public class PingVpnService extends VpnService{
   if(c==null)return;
   if(ack&&ackNum>c.clientAck)c.clientAck=ackNum;
   if(payloadLen>0){
-   if(seq+payloadLen>c.clientSeq){
-    int skip=(int)Math.max(0,c.clientSeq-seq);
-    if(skip<payloadLen){
-     byte[] data=Arrays.copyOfRange(payload,skip,payloadLen);
-     c.clientSeq=seq+payloadLen;
-     c.queue.offer(data);
+   synchronized(c){
+    if(seq+payloadLen>c.clientSeq){
+     int skip=(int)Math.max(0,c.clientSeq-seq);
+     if(skip<payloadLen)
+      c.pending.put(seq+skip,Arrays.copyOfRange(payload,skip,payloadLen));
+     while(!c.pending.isEmpty()&&c.pending.firstKey()<=c.clientSeq){
+      long s=c.pending.firstKey();
+      byte[] d=c.pending.remove(s);
+      if(s+d.length<=c.clientSeq)continue;
+      int cut=(int)(c.clientSeq-s);
+      if(cut>0)d=Arrays.copyOfRange(d,cut,d.length);
+      c.clientSeq+=d.length;
+      c.queue.offer(d);
+     }
     }
    }
    writeTun(buildTcp(dstIp,srcIp,dstPort,srcPort,c.serverSeq,c.clientSeq,0x10,new byte[0],ver));
