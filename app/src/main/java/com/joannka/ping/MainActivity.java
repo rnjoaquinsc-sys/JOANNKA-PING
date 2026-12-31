@@ -117,9 +117,13 @@ public class MainActivity extends Activity{
   TextView gc=one("Game Control",21,"#FFFFFF");gc.setLayoutParams(new LinearLayout.LayoutParams(0,-2,1));
   gcHead.addView(gc);status=one("● Stopped",15,"#FF5252");gcHead.addView(status);root.addView(gcHead);
   status.setOnClickListener(v->{
-   String log=sp.getString("debugLog","sin datos");
-   new AlertDialog.Builder(this).setTitle("Registro")
-    .setMessage(log).setPositiveButton("OK",null).show();
+   Intent snap=new Intent(this,PingVpnService.class);
+   snap.putExtra("snapshot",true);startService(snap);
+   new Handler(Looper.getMainLooper()).postDelayed(()->{
+    String log=sp.getString("debugLog","sin datos");
+    new AlertDialog.Builder(this).setTitle("Registro")
+     .setMessage(log).setPositiveButton("OK",null).show();
+   },400);
   });
   LinearLayout startCard=card();
   Button start=new Button(this);start.setText("Start Network Simulation");start.setTextSize(17);
