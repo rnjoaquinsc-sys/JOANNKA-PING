@@ -105,7 +105,7 @@ public class PingVpnService extends VpnService{
    b.addAddress("fd00:1::2",128);
    b.addRoute("::",0);
   }catch(Exception e){}
-  b.setMtu(1500);
+  b.setMtu(1280);
   b.setBlocking(true);
   String game=getSharedPreferences("float",MODE_PRIVATE)
    .getString("gamePackage","");
