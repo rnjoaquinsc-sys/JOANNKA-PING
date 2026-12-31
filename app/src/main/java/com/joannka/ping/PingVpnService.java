@@ -1,5 +1,5 @@
 package com.joannka.ping;
-import android.content.*;import android.net.*;import android.os.*;
+import android.content.*;import android.net.*;import android.os.*;import android.widget.*;
 import java.io.*;import java.net.*;import java.nio.*;import java.util.*;import java.util.concurrent.*;
 public class PingVpnService extends VpnService{
  ParcelFileDescriptor tun;Thread reader;volatile boolean running=false;
@@ -11,6 +11,10 @@ public class PingVpnService extends VpnService{
  Random rnd=new Random();
  long startAt=0;volatile boolean active=false;
  long nextUpAt=0,nextDownAt=0;
+ void toast(String s){
+  new Handler(Looper.getMainLooper()).post(()->
+   Toast.makeText(this,s,Toast.LENGTH_LONG).show());
+ }
  int[][] sceneVals={
   {128,256,180,180,40,40,2,2,0,0,0,0},
   {0,0,60,60,25,25,1,1,0,0,0,0},
@@ -73,6 +77,7 @@ public class PingVpnService extends VpnService{
   if(intent!=null&&intent.hasExtra("active")){
    if(!running){active=false;stopSelf();return START_NOT_STICKY;}
    active=intent.getBooleanExtra("active",false);
+   toast("EFECTO "+(active?"ON":"OFF"));
    if(active){loadVals();startAt=System.currentTimeMillis();nextUpAt=0;nextDownAt=0;}
    return START_STICKY;}
   if(running){loadVals();return START_STICKY;}
@@ -91,6 +96,7 @@ public class PingVpnService extends VpnService{
   tun=b.establish();
   if(tun==null)return START_NOT_STICKY;
   running=true;
+  toast("VPN START efecto OFF");
   reader=new Thread(this::readLoop);reader.start();
   return START_STICKY;
  }
