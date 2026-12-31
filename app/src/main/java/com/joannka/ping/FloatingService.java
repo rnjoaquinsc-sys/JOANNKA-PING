@@ -176,7 +176,7 @@ public class FloatingService extends Service{
   }
   return arr.length();
  }
- void scenesTab(int filter){
+  void scenesTab(int filter){
   body.removeAllViews();
   body.addView(t("Game Scenes",16,"#FFFFFF"));
   LinearLayout tabs=row();String[] names={"All","System","Custom"};
@@ -331,12 +331,6 @@ public class FloatingService extends Service{
   TextView collapse=t("☰◂",14,"#FFFFFF");
   collapse.setOnClickListener(v->{
    open=false;box.setVisibility(View.GONE);
-   WindowManager.LayoutParams bp=(WindowManager.LayoutParams)box.getLayoutParams();
-   if(panelOwner!=null){
-    panelOwner.p.x=Math.max(0,bp.x+dp(80));
-    panelOwner.p.y=Math.max(0,bp.y);
-    wm.updateViewLayout(panelOwner.view,panelOwner.p);
-   }
    for(Bubble bb:bubbles)bb.view.setVisibility(View.VISIBLE);
   });
   head.addView(collapse);box.addView(head);dragPanel(head);
