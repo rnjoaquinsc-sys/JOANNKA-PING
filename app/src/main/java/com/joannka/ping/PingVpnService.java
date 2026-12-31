@@ -7,7 +7,7 @@ public class PingVpnService extends VpnService{
  Map<String,DatagramSocket> sockets=new ConcurrentHashMap<>();
  int[] vals={0,0,60,60,25,25,1,1,0,0,0,0};
  Random rnd=new Random();
- long startAt=0;
+ long startAt=0;boolean active=false;
  long nextUpAt=0,nextDownAt=0;
  int[][] sceneVals={
   {128,256,180,180,40,40,2,2,0,0,0,0},
@@ -37,16 +37,19 @@ public class PingVpnService extends VpnService{
   return t<spikeMs?spikeMs:0;
  }
  long delayMs(boolean up){
+  if(!active)return 0;
   int lat=up?vals[2]:vals[3];
   int jit=up?vals[4]:vals[5];
   long d=lat+(jit>0?rnd.nextInt(jit*2+1)-jit:0)+spikeExtra(up);
   return Math.max(0,d);
  }
  boolean lost(boolean up){
+  if(!active)return false;
   int pct=up?vals[6]:vals[7];
   return pct>0&&rnd.nextInt(100)<pct;
  }
  synchronized long throttle(boolean up,int bytes){
+  if(!active)return 0;
   int kbps=up?vals[0]:vals[1];
   if(kbps<=0)return 0;
   long now=System.currentTimeMillis();
@@ -60,6 +63,10 @@ public class PingVpnService extends VpnService{
  public int onStartCommand(Intent intent,int flags,int startId){
   if(intent!=null&&intent.getBooleanExtra("stop",false)){stopVpn();return START_NOT_STICKY;}
   if(intent!=null&&intent.getBooleanExtra("reload",false)){loadVals();return START_STICKY;}
+  if(intent!=null&&intent.hasExtra("active")){
+   active=intent.getBooleanExtra("active",false);
+   if(active){loadVals();startAt=System.currentTimeMillis();}
+   return START_STICKY;}
   if(running){loadVals();return START_STICKY;}
   loadVals();startAt=System.currentTimeMillis();nextUpAt=0;nextDownAt=0;
   Builder b=new Builder();
@@ -81,7 +88,7 @@ public class PingVpnService extends VpnService{
   return START_STICKY;
  }
  void stopVpn(){
-  running=false;
+  running=false;active=false;
   for(DatagramSocket s:sockets.values())s.close();
   sockets.clear();
   try{if(tun!=null)tun.close();}catch(Exception e){}
@@ -99,7 +106,7 @@ public class PingVpnService extends VpnService{
    }catch(Exception e){if(running)break;}
   }
  }
-   void handle(byte[] p){
+ void handle(byte[] p){
   if(p.length<28)return;
   int version=(p[0]>>4)&0xF;
   if(version!=4)return;
