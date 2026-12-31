@@ -62,7 +62,7 @@ public class MainActivity extends Activity{
   LinearLayout head=row();
   TextView menu=t("☰",18,"#B9CBD8");menu.setGravity(Gravity.CENTER);menu.setBackground(bg("#263645",30));
   menu.setLayoutParams(new LinearLayout.LayoutParams(dp(44),dp(44)));head.addView(menu);
-  TextView logo=one("🔥 JOANNKA PING 🔥",20,"#FF073A");
+  TextView logo=one("🔥 JOANNKA PING 🔥",16,"#FF073A");
   logo.setGravity(Gravity.CENTER);
   logo.setTypeface(null,Typeface.BOLD_ITALIC);
   logo.setLayoutParams(new LinearLayout.LayoutParams(0,-2,1));head.addView(logo);
