@@ -113,7 +113,7 @@ public class MainActivity extends Activity{
   TextView ft=t("Floating Style Setting",16,"#E8F1F8");ft.setPadding(dp(12),0,0,0);
   ft.setLayoutParams(new LinearLayout.LayoutParams(0,-2,1));fr.addView(ft);
   fr.addView(t("›",22,"#7E93A6"));fc.addView(fr);root.addView(fc);
-  fc.setOnClickListener(v->openFloat());
+  fc.setOnClickListener(v->startActivity(new Intent(this,FloatSettingsActivity.class)));
 
   TextView adv=one("Advanced Settings",21,"#FFFFFF");adv.setPadding(0,dp(10),0,dp(12));root.addView(adv);
   LinearLayout ac=card();
