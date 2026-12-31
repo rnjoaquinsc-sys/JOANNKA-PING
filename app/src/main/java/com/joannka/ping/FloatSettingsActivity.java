@@ -21,6 +21,9 @@ public class FloatSettingsActivity extends Activity{
   preview.setBackground(g);
   int size=dp(50+sp.getInt("appSize",100)*50/100);
   preview.setLayoutParams(new LinearLayout.LayoutParams(size,size));
+  String pi=sp.getString("playIcon","▶");
+  preview.setText(pi);preview.setSingleLine(true);
+  preview.setTextSize(pi.length()>2?16:14+sp.getInt("playSize",72)/2);
   preview.setTextColor(Color.parseColor(sp.getString("iconColor","#FFFFFF")));
  }
  LinearLayout section(String title){
@@ -105,6 +108,29 @@ public class FloatSettingsActivity extends Activity{
    LinearLayout s5=section("Icon Color");
    colorRow(s5,"iconColor","#FFFFFF");
   }else if(tab==1){
+   LinearLayout s0=section("Play Icon Shape");
+   String[] icons={"👻","👽","❤","★","◐",
+                   "🎮","🚀","🛡","🧟","✚",
+                   "☄","🔫","🚀","🔨","💣",
+                   "🥷","╾━╤デ╦︻","🪖","🎯","⚔"};
+   String cur=sp.getString("playIcon","▶");
+   for(int r=0;r<4;r++){
+    LinearLayout rowI=row();
+    for(int cix=0;cix<5;cix++){
+     String ic=icons[r*5+cix];
+     boolean sel=cur.equals(ic);
+     TextView v=t(ic,ic.length()>2?13:24,sel?"#00E676":"#2E7D5B");
+     v.setGravity(Gravity.CENTER);v.setSingleLine(true);
+     v.setBackground(bd("#0A1622",10,sel?"#00E676":"#263645"));
+     LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,dp(64),1);
+     p.setMargins(0,0,dp(8),dp(8));v.setLayoutParams(p);
+     v.setOnClickListener(x->{sp.edit().putString("playIcon",ic).apply();show();});
+     rowI.addView(v);
+    }
+    s0.addView(rowI);
+   }
+   LinearLayout s0b=section("Play Icon Size");
+   slider(s0b,"Icon Size","playSize",72,100,"%");
    LinearLayout s1=section("Stop Icon");
    options(s1,new String[]{"⏸","■","🚫"},"stopShape","⏸");
    colorRow(s1,"stopColor","#FFFFFF");
@@ -164,7 +190,8 @@ public class FloatSettingsActivity extends Activity{
   String[] names={"Design","Display","Interaction"};
   for(int i=0;i<3;i++){final int idx=i;
    boolean on=tab==i;
-   TextView v=t(names[i],16,on?"#FFFFFF":"#B9CBD8");v.setGravity(Gravity.CENTER);
+   TextView v=t(names[i],15,on?"#FFFFFF":"#B9CBD8");v.setGravity(Gravity.CENTER);
+   v.setSingleLine(true);
    v.setPadding(dp(10),dp(10),dp(10),dp(10));
    v.setBackground(bd(on?"#00D65F":"#141E28",10,on?"#00D65F":"#33424F"));
    LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,-2,1);
