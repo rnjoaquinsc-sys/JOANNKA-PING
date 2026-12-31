@@ -22,7 +22,7 @@ public class PingVpnService extends VpnService{
   {0,0,140,140,60,60,4,4,0,0,0,0}};
  class Conn{
   Socket sock;OutputStream out;
-  byte[] clientIp,dstIp;int clientPort,dstPort;
+  byte[] clientIp,dstIp;int clientPort,dstPort,ver;
   long clientSeq,serverSeq;volatile long clientAck=0;
   boolean connected=false,closed=false;
   BlockingQueue<byte[]> queue=new LinkedBlockingQueue<>();
@@ -78,6 +78,8 @@ public class PingVpnService extends VpnService{
   b.setSession("JOANNKA PING");
   b.addAddress("10.8.0.2",32);
   b.addRoute("0.0.0.0",0);
+  b.addAddress("fd00::2",128);
+  b.addRoute("::",0);
   b.addDnsServer("8.8.8.8");
   b.addDnsServer("1.1.1.1");
   b.setMtu(1280);
@@ -107,13 +109,21 @@ public class PingVpnService extends VpnService{
   try{if(tun!=null)tun.close();}catch(Exception e){}
   tun=null;stopSelf();
  }
+ int protoOf(byte[] p){
+  if(p.length<20)return 0;
+  int ver=(p[0]>>4)&0xF;
+  if(ver==4)return p[9]&0xFF;
+  if(ver==6&&p.length>=40)return p[6]&0xFF;
+  return 0;
+ }
  boolean isAckOnly(byte[] p){
-  if(p.length<40||(p[9]&0xFF)!=6)return false;
-  int ihl=(p[0]&0xF)*4;
-  if(p.length<ihl+20)return false;
-  int dataOff=((p[ihl+12]>>4)&0xF)*4;
-  int flags=p[ihl+13]&0xFF;
-  return p.length<=ihl+dataOff&&(flags&0x07)==0;
+  if(protoOf(p)!=6)return false;
+  int ver=(p[0]>>4)&0xF;
+  int off=ver==4?(p[0]&0xF)*4:40;
+  if(p.length<off+20)return false;
+  int dataOff=((p[off+12]>>4)&0xF)*4;
+  int flags=p[off+13]&0xFF;
+  return p.length<=off+dataOff&&(flags&0x07)==0;
  }
  void readLoop(){
   ParcelFileDescriptor t=tun;if(t==null)return;
@@ -124,7 +134,7 @@ public class PingVpnService extends VpnService{
     int len=in.read(buf);
     if(len<=0)continue;
     byte[] packet=Arrays.copyOf(buf,len);
-    int proto=packet.length>9?packet[9]&0xFF:0;
+    int proto=protoOf(packet);
     if(proto==6&&isAckOnly(packet))handle(packet);
     else if(proto==6)tcpPool.execute(()->handle(packet));
     else pool.execute(()->handle(packet));
@@ -133,26 +143,30 @@ public class PingVpnService extends VpnService{
  }
  void handle(byte[] p){
   if(p.length<20)return;
-  if(((p[0]>>4)&0xF)!=4)return;
-  int ihl=(p[0]&0xF)*4;
-  if(p.length<ihl)return;
-  int protocol=p[9]&0xFF;
-  if(protocol==17)handleUdp(p,ihl);
-  else if(protocol==6)handleTcp(p,ihl);
+  int ver=(p[0]>>4)&0xF;
+  byte[] srcIp,dstIp;int off,protocol;
+  if(ver==4){
+   off=(p[0]&0xF)*4;protocol=p[9]&0xFF;
+   srcIp=Arrays.copyOfRange(p,12,16);
+   dstIp=Arrays.copyOfRange(p,16,20);
+  }else if(ver==6&&p.length>=40){
+   off=40;protocol=p[6]&0xFF;
+   srcIp=Arrays.copyOfRange(p,8,24);
+   dstIp=Arrays.copyOfRange(p,24,40);
+  }else return;
+  if(p.length<off)return;
+  if(protocol==17)handleUdp(p,off,srcIp,dstIp,ver);
+  else if(protocol==6)handleTcp(p,off,srcIp,dstIp,ver);
  }
- void handleUdp(byte[] p,int ihl){
+ void handleUdp(byte[] p,int ihl,byte[] srcIp,byte[] dstIp,int ver){
   if(p.length<ihl+8)return;
-  byte[] srcIp=Arrays.copyOfRange(p,12,16);
-  byte[] dstIp=Arrays.copyOfRange(p,16,20);
   int srcPort=((p[ihl]&0xFF)<<8)|(p[ihl+1]&0xFF);
   int dstPort=((p[ihl+2]&0xFF)<<8)|(p[ihl+3]&0xFF);
   int udpLen=((p[ihl+4]&0xFF)<<8)|(p[ihl+5]&0xFF);
   int dataLen=Math.min(udpLen-8,p.length-ihl-8);
   if(dataLen<0)return;
   byte[] data=Arrays.copyOfRange(p,ihl+8,ihl+8+dataLen);
-  String key;
-  try{key=InetAddress.getByAddress(srcIp).getHostAddress()+":"+srcPort;}
-  catch(Exception e){return;}
+  String key=Arrays.toString(srcIp)+":"+srcPort;
   try{
    DatagramSocket sock=sockets.get(key);
    if(sock==null||sock.isClosed()){
@@ -162,7 +176,7 @@ public class PingVpnService extends VpnService{
       sock=new DatagramSocket();protect(sock);
       sockets.put(key,sock);
       final DatagramSocket fs=sock;final byte[] cip=srcIp.clone();
-      pool.execute(()->receiveLoop(fs,cip,srcPort,key));
+      pool.execute(()->receiveLoop(fs,cip,srcPort,key,ver));
      }
     }
    }
@@ -173,7 +187,7 @@ public class PingVpnService extends VpnService{
    sock.send(new DatagramPacket(data,data.length,InetAddress.getByAddress(dstIp),dstPort));
   }catch(Exception e){}
  }
- void receiveLoop(DatagramSocket sock,byte[] clientIp,int clientPort,String key){
+ void receiveLoop(DatagramSocket sock,byte[] clientIp,int clientPort,String key,int ver){
   byte[] buf=new byte[32767];
   while(running&&!sock.isClosed()){
    try{
@@ -186,17 +200,15 @@ public class PingVpnService extends VpnService{
     pool.execute(()->{
      try{
       if(wait>0)Thread.sleep(wait);
-      writeTun(buildUdp(fromIp,clientIp,fromPort,clientPort,data));
+      writeTun(buildUdp(fromIp,clientIp,fromPort,clientPort,data,ver));
      }catch(Exception e){}
     });
    }catch(Exception e){break;}
   }
   sockets.remove(key,sock);
  }
- void handleTcp(byte[] p,int ihl){
+ void handleTcp(byte[] p,int ihl,byte[] srcIp,byte[] dstIp,int ver){
   if(p.length<ihl+20)return;
-  byte[] srcIp=Arrays.copyOfRange(p,12,16);
-  byte[] dstIp=Arrays.copyOfRange(p,16,20);
   int srcPort=((p[ihl]&0xFF)<<8)|(p[ihl+1]&0xFF);
   int dstPort=((p[ihl+2]&0xFF)<<8)|(p[ihl+3]&0xFF);
   long seq=ByteBuffer.wrap(p,ihl+4,4).getInt()&0xFFFFFFFFL;
@@ -207,10 +219,7 @@ public class PingVpnService extends VpnService{
   int payloadLen=p.length-payloadOff;
   if(payloadLen<0)return;
   byte[] payload=Arrays.copyOfRange(p,payloadOff,p.length);
-  String key;
-  try{key=InetAddress.getByAddress(srcIp).getHostAddress()+":"+srcPort+
-   "->"+InetAddress.getByAddress(dstIp).getHostAddress()+":"+dstPort;}
-  catch(Exception e){return;}
+  String key=Arrays.toString(srcIp)+":"+srcPort+"->"+Arrays.toString(dstIp)+":"+dstPort;
   boolean syn=(flags&0x02)!=0,ack=(flags&0x10)!=0;
   boolean fin=(flags&0x01)!=0,rst=(flags&0x04)!=0;
   if(rst){
@@ -221,18 +230,18 @@ public class PingVpnService extends VpnService{
   if(syn&&!ack){
    Conn old=conns.get(key);
    if(old!=null&&old.clientSeq==seq+1){
-    writeTun(buildTcp(dstIp,srcIp,dstPort,srcPort,old.serverSeq-1,old.clientSeq,0x12,new byte[0]));
+    writeTun(buildTcp(dstIp,srcIp,dstPort,srcPort,old.serverSeq-1,old.clientSeq,0x12,new byte[0],ver));
     return;
    }
    if(old!=null){conns.remove(key);old.closed=true;try{if(old.sock!=null)old.sock.close();}catch(Exception e){}}
    Conn c=new Conn();
-   c.clientIp=srcIp;c.dstIp=dstIp;c.clientPort=srcPort;c.dstPort=dstPort;
+   c.clientIp=srcIp;c.dstIp=dstIp;c.clientPort=srcPort;c.dstPort=dstPort;c.ver=ver;
    c.clientSeq=seq+1;
    c.serverSeq=rnd.nextInt(100000000);
    c.clientAck=c.serverSeq+1;
    conns.put(key,c);
    long isn=c.serverSeq;c.serverSeq=isn+1;
-   writeTun(buildTcp(dstIp,srcIp,dstPort,srcPort,isn,c.clientSeq,0x12,new byte[0]));
+   writeTun(buildTcp(dstIp,srcIp,dstPort,srcPort,isn,c.clientSeq,0x12,new byte[0],ver));
    pool.execute(()->{
     try{
      Socket s=new Socket();protect(s);
@@ -243,7 +252,7 @@ public class PingVpnService extends VpnService{
      tcpReceive(c,key);
     }catch(Exception e){
      conns.remove(key,c);
-     writeTun(buildTcp(dstIp,srcIp,dstPort,srcPort,c.serverSeq,c.clientSeq,0x14,new byte[0]));
+     writeTun(buildTcp(dstIp,srcIp,dstPort,srcPort,c.serverSeq,c.clientSeq,0x14,new byte[0],ver));
     }
    });
    return;
@@ -264,11 +273,11 @@ public class PingVpnService extends VpnService{
      }catch(Exception e){}
     }
    }
-   writeTun(buildTcp(dstIp,srcIp,dstPort,srcPort,c.serverSeq,c.clientSeq,0x10,new byte[0]));
+   writeTun(buildTcp(dstIp,srcIp,dstPort,srcPort,c.serverSeq,c.clientSeq,0x10,new byte[0],ver));
   }
   if(fin){
    c.clientSeq=Math.max(c.clientSeq,seq+payloadLen+1);
-   writeTun(buildTcp(dstIp,srcIp,dstPort,srcPort,c.serverSeq,c.clientSeq,0x11,new byte[0]));
+   writeTun(buildTcp(dstIp,srcIp,dstPort,srcPort,c.serverSeq,c.clientSeq,0x11,new byte[0],ver));
    c.serverSeq++;
    c.queue.offer(new byte[0]);
   }
@@ -300,7 +309,7 @@ public class PingVpnService extends VpnService{
      byte[] part=Arrays.copyOfRange(data,off,off+chunk);
      long s;
      synchronized(c){s=c.serverSeq;c.serverSeq+=chunk;}
-     writeTun(buildTcp(c.dstIp,c.clientIp,c.dstPort,c.clientPort,s,c.clientSeq,0x18,part));
+     writeTun(buildTcp(c.dstIp,c.clientIp,c.dstPort,c.clientPort,s,c.clientSeq,0x18,part,c.ver));
      off+=chunk;
     }
    }
@@ -308,7 +317,7 @@ public class PingVpnService extends VpnService{
   if(!c.closed){
    long s;
    synchronized(c){s=c.serverSeq;c.serverSeq++;}
-   writeTun(buildTcp(c.dstIp,c.clientIp,c.dstPort,c.clientPort,s,c.clientSeq,0x11,new byte[0]));
+   writeTun(buildTcp(c.dstIp,c.clientIp,c.dstPort,c.clientPort,s,c.clientSeq,0x11,new byte[0],c.ver));
   }
   conns.remove(key,c);
   try{if(c.sock!=null)c.sock.close();}catch(Exception e){}
@@ -320,7 +329,15 @@ public class PingVpnService extends VpnService{
    new FileOutputStream(t.getFileDescriptor()).write(packet);
   }catch(Exception e){}
  }
- byte[] buildIp(byte[] src,byte[] dst,int protocol,byte[] payload){
+ byte[] buildIp(byte[] src,byte[] dst,int protocol,byte[] payload,int ver){
+  if(ver==6){
+   ByteBuffer bb=ByteBuffer.allocate(40+payload.length);
+   bb.putInt(0x60000000);
+   bb.putShort((short)payload.length);
+   bb.put((byte)protocol);bb.put((byte)64);
+   bb.put(src);bb.put(dst);bb.put(payload);
+   return bb.array();
+  }
   int total=20+payload.length;
   ByteBuffer bb=ByteBuffer.allocate(total);
   bb.put((byte)0x45);bb.put((byte)0);
@@ -335,15 +352,21 @@ public class PingVpnService extends VpnService{
   packet[10]=(byte)(cs>>8);packet[11]=(byte)cs;
   return packet;
  }
- byte[] buildUdp(byte[] src,byte[] dst,int srcPort,int dstPort,byte[] data){
+ byte[] buildUdp(byte[] src,byte[] dst,int srcPort,int dstPort,byte[] data,int ver){
   ByteBuffer bb=ByteBuffer.allocate(8+data.length);
   bb.putShort((short)srcPort);bb.putShort((short)dstPort);
   bb.putShort((short)(8+data.length));bb.putShort((short)0);
   bb.put(data);
-  return buildIp(src,dst,17,bb.array());
+  byte[] seg=bb.array();
+  if(ver==6){
+   int cs=pseudoChecksum(src,dst,17,seg,ver);
+   if(cs==0)cs=0xFFFF;
+   seg[6]=(byte)(cs>>8);seg[7]=(byte)cs;
+  }
+  return buildIp(src,dst,17,seg,ver);
  }
  byte[] buildTcp(byte[] src,byte[] dst,int srcPort,int dstPort,
-  long seq,long ack,int flags,byte[] data){
+  long seq,long ack,int flags,byte[] data,int ver){
   boolean syn=(flags&0x02)!=0;
   int head=syn?24:20;
   ByteBuffer bb=ByteBuffer.allocate(head+data.length);
@@ -355,15 +378,24 @@ public class PingVpnService extends VpnService{
   if(syn){bb.put((byte)2);bb.put((byte)4);bb.putShort((short)1000);}
   bb.put(data);
   byte[] seg=bb.array();
-  int cs=tcpChecksum(src,dst,seg);
+  int cs=pseudoChecksum(src,dst,6,seg,ver);
   seg[16]=(byte)(cs>>8);seg[17]=(byte)cs;
-  return buildIp(src,dst,6,seg);
+  return buildIp(src,dst,6,seg,ver);
  }
- int tcpChecksum(byte[] src,byte[] dst,byte[] seg){
-  ByteBuffer bb=ByteBuffer.allocate(12+seg.length+(seg.length%2));
-  bb.put(src);bb.put(dst);
-  bb.put((byte)0);bb.put((byte)6);
-  bb.putShort((short)seg.length);bb.put(seg);
+ int pseudoChecksum(byte[] src,byte[] dst,int protocol,byte[] seg,int ver){
+  ByteBuffer bb;
+  if(ver==6){
+   bb=ByteBuffer.allocate(40+seg.length+(seg.length%2));
+   bb.put(src);bb.put(dst);
+   bb.putInt(seg.length);
+   bb.put((byte)0);bb.put((byte)0);bb.put((byte)0);bb.put((byte)protocol);
+  }else{
+   bb=ByteBuffer.allocate(12+seg.length+(seg.length%2));
+   bb.put(src);bb.put(dst);
+   bb.put((byte)0);bb.put((byte)protocol);
+   bb.putShort((short)seg.length);
+  }
+  bb.put(seg);
   return checksum(bb.array(),0,bb.array().length);
  }
  int checksum(byte[] data,int off,int len){
