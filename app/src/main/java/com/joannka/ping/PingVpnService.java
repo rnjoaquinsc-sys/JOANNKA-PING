@@ -4,7 +4,7 @@ import java.io.*;import java.net.*;import java.nio.*;import java.util.*;import j
 public class PingVpnService extends VpnService{
  ParcelFileDescriptor tun;Thread reader;volatile boolean running=false;
  ExecutorService pool=Executors.newCachedThreadPool();
- ExecutorService tcpPool=Executors.newCachedThreadPool();
+ ExecutorService tcpPool=Executors.newSingleThreadExecutor();
  Map<String,DatagramSocket> sockets=new ConcurrentHashMap<>();
  Map<String,Conn> conns=new ConcurrentHashMap<>();
  int[] vals={0,0,60,60,25,25,1,1,0,0,0,0};
