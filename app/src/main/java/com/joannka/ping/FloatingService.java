@@ -67,12 +67,18 @@ public class FloatingService extends Service{
   Intent i=new Intent(this,PingVpnService.class);
   i.putExtra("reload",true);startService(i);
  }
+ SharedPreferences ownerSp(){return panelOwner!=null?panelOwner.sp:sp;}
+ void applyScene(Bubble b){
+  sp.edit().putInt("selectedScene",b.sp.getInt("selectedScene",0))
+   .putString("activeVals",b.sp.getString("activeVals","")).apply();
+  reloadVpn();
+ }
  void stopCount(Bubble b){
   b.counting=false;handler.removeCallbacks(b.tick);setLag(false);
   refreshBubble(b);vibrate(b,"Vibrate on Stop");
  }
  void startCount(Bubble b){
-  b.counting=true;b.frac=1;b.startTime=System.currentTimeMillis();setLag(true);
+  b.counting=true;b.frac=1;b.startTime=System.currentTimeMillis();applyScene(b);setLag(true);
   b.view.setTypeface(null,Typeface.BOLD);refreshBubble(b);vibrate(b,"Vibrate on Start");
   handler.removeCallbacks(b.tick);handler.post(b.tick);
  }
@@ -120,7 +126,7 @@ public class FloatingService extends Service{
      b.p.x=sx+dx;b.p.y=sy+dy;wm.updateViewLayout(b.view,b.p);return true;}
     if(e.getAction()==MotionEvent.ACTION_UP&&!moved){
      if(System.currentTimeMillis()-downAt>500){
-      open=true;panelOwner=b;
+      open=true;panelOwner=b;scenesTab(0);
       for(Bubble bb:bubbles)bb.view.setVisibility(View.GONE);
       box.setVisibility(View.VISIBLE);
       WindowManager.LayoutParams bp=(WindowManager.LayoutParams)box.getLayoutParams();
@@ -145,13 +151,13 @@ public class FloatingService extends Service{
   JSONArray arr;
   try{arr=new JSONArray(sp.getString("customScenes","[]"));}
   catch(Exception e){arr=new JSONArray();}
-  String active=sp.getString("activeVals","");
+  String active=ownerSp().getString("activeVals","");
   for(int i=0;i<arr.length();i++){
    try{
     JSONObject o=arr.getJSONObject(i);
     String nm=o.optString("name");String ds=o.optString("desc");
     String vs=valsString(o.optJSONArray("vals"));
-    boolean sel=vs.equals(active);
+    boolean sel=vs.equals(active)&&!active.isEmpty();
     if(nm.length()>10)nm=nm.substring(0,10)+"...";
     if(ds.length()>24)ds=ds.substring(0,24)+"...";
     LinearLayout c=col();c.setBackground(bd("#121E29",12,sel?"#FF073A":"#263645"));
@@ -169,14 +175,14 @@ public class FloatingService extends Service{
     TextView desc=t(ds,12,"#63798C");desc.setSingleLine(true);
     desc.setPadding(dp(36),0,0,0);c.addView(desc);
     c.setOnClickListener(v->{
-     sp.edit().putString("activeVals",vs).apply();reloadVpn();scenesTab(0);
+     ownerSp().edit().putString("activeVals",vs).apply();scenesTab(0);
     });
     body.addView(c);
    }catch(Exception e){}
   }
   return arr.length();
  }
-  void scenesTab(int filter){
+ void scenesTab(int filter){
   body.removeAllViews();
   body.addView(t("Game Scenes",16,"#FFFFFF"));
   LinearLayout tabs=row();String[] names={"All","System","Custom"};
@@ -219,9 +225,9 @@ public class FloatingService extends Service{
    {"⚡","Skill Cas...","Adds light jitter and..."}};
   String[][] scenes=filter==1?system:all;
   int[] order=filter==1?new int[]{5,6,7,4,0,1}:new int[]{0,1,2,3,4,5,6,7};
-  String active=sp.getString("activeVals","");
+  String active=ownerSp().getString("activeVals","");
   for(int i=0;i<scenes.length;i++){final int idx=order[i];
-   boolean sel=active.isEmpty()&&idx==selectedScene;
+   boolean sel=active.isEmpty()&&idx==ownerSp().getInt("selectedScene",0);
    LinearLayout c=col();c.setBackground(bd("#121E29",12,sel?"#FF073A":"#263645"));
    c.setPadding(dp(10),dp(8),dp(10),dp(8));
    LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,-2);p.setMargins(0,0,0,dp(8));
@@ -237,9 +243,8 @@ public class FloatingService extends Service{
    TextView desc=t(scenes[i][2],12,"#63798C");desc.setSingleLine(true);
    desc.setPadding(dp(36),0,0,0);c.addView(desc);
    c.setOnClickListener(v->{
-    selectedScene=idx;
-    sp.edit().putInt("selectedScene",idx).putString("activeVals","").apply();
-    reloadVpn();scenesTab(filter);
+    ownerSp().edit().putInt("selectedScene",idx).putString("activeVals","").apply();
+    scenesTab(filter);
    });
    body.addView(c);
   }
