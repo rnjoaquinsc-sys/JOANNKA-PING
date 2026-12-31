@@ -2,13 +2,14 @@ package com.joannka.ping;
 import android.app.*;import android.content.*;import android.graphics.*;import android.graphics.drawable.*;import android.os.*;import android.view.*;import android.widget.*;
 import org.json.*;import java.util.*;
 public class FloatingService extends Service{
- WindowManager wm;LinearLayout body,box;boolean open=false,locked=false;
+ WindowManager wm;LinearLayout body,box;boolean open=false;
  Handler handler=new Handler(Looper.getMainLooper());
- double duration=2.0;boolean runUntil=false;int selectedScene=0;
+ int selectedScene=0;
  SharedPreferences sp;List<Bubble> bubbles=new ArrayList<>();Bubble panelOwner=null;
  class Bubble{
   TextView view;WindowManager.LayoutParams p;SharedPreferences sp;
-  boolean counting=false;long startTime;double frac=1;Runnable tick;
+  boolean counting=false,runUntil=false,locked=false;
+  long startTime;double frac=1,duration=2.0;Runnable tick;
  }
  int dp(int v){return(int)(v*getResources().getDisplayMetrics().density);}
  GradientDrawable bg(String c,int r){GradientDrawable g=new GradientDrawable();g.setColor(Color.parseColor(c));g.setCornerRadius(dp(r));return g;}
@@ -67,14 +68,17 @@ public class FloatingService extends Service{
   Intent i=new Intent(this,PingVpnService.class);
   i.putExtra("reload",true);startService(i);
  }
- SharedPreferences ownerSp(){return panelOwner!=null?panelOwner.sp:sp;}
+ Bubble owner(){return panelOwner!=null?panelOwner:(bubbles.isEmpty()?null:bubbles.get(0));}
+ SharedPreferences ownerSp(){Bubble o=owner();return o!=null?o.sp:sp;}
  void applyScene(Bubble b){
   sp.edit().putInt("selectedScene",b.sp.getInt("selectedScene",0))
    .putString("activeVals",b.sp.getString("activeVals","")).apply();
   reloadVpn();
  }
  void stopCount(Bubble b){
-  b.counting=false;handler.removeCallbacks(b.tick);setLag(false);
+  b.counting=false;handler.removeCallbacks(b.tick);
+  boolean any=false;for(Bubble bb:bubbles)if(bb.counting)any=true;
+  if(!any)setLag(false);
   refreshBubble(b);vibrate(b,"Vibrate on Stop");
  }
  void startCount(Bubble b){
@@ -86,21 +90,25 @@ public class FloatingService extends Service{
   final Bubble b=new Bubble();
   int idx=bubbles.size();
   b.sp=getSharedPreferences(idx==0?"float":"float"+(idx+1),MODE_PRIVATE);
+  b.duration=Double.longBitsToDouble(b.sp.getLong("duration",Double.doubleToLongBits(2.0)));
+  b.runUntil=b.sp.getBoolean("runUntil",false);
+  b.locked=b.sp.getBoolean("locked",false);
   b.view=t("▶",26,"#FFFFFF");b.view.setGravity(Gravity.CENTER);
   int size=dp(40+b.sp.getInt("appSize",100)*44/100);
   b.p=new WindowManager.LayoutParams(size,size,
    WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
    WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE,PixelFormat.TRANSLUCENT);
   b.p.gravity=Gravity.TOP|Gravity.START;
-  b.p.x=dp(16)+idx*dp(24);b.p.y=dp(180)+idx*dp(24);
+  b.p.x=b.sp.getInt("posX",dp(16)+idx*dp(24));
+  b.p.y=b.sp.getInt("posY",dp(180)+idx*dp(24));
   b.tick=new Runnable(){public void run(){
    if(!b.counting)return;
    double elapsed=(System.currentTimeMillis()-b.startTime)/1000.0;
-   double left=duration-elapsed;
-   if(!runUntil&&left<=0){stopCount(b);return;}
-   b.frac=runUntil?1:Math.max(0,left/duration);
+   double left=b.duration-elapsed;
+   if(!b.runUntil&&left<=0){stopCount(b);return;}
+   b.frac=b.runUntil?1:Math.max(0,left/b.duration);
    refreshBubble(b);
-   boolean iconOnly=runUntil||b.sp.getString("cdEffect","▦").equals("🚫");
+   boolean iconOnly=b.runUntil||b.sp.getString("cdEffect","▦").equals("🚫");
    if(iconOnly){
     b.view.setText(stopGlyph(b));
     b.view.setTextColor(Color.parseColor(b.sp.getString("stopColor","#FFFFFF")));
@@ -120,10 +128,13 @@ public class FloatingService extends Service{
     if(e.getAction()==MotionEvent.ACTION_DOWN){
      sx=b.p.x;sy=b.p.y;tx=e.getRawX();ty=e.getRawY();moved=false;
      downAt=System.currentTimeMillis();return true;}
-    if(e.getAction()==MotionEvent.ACTION_MOVE&&!locked){
+    if(e.getAction()==MotionEvent.ACTION_MOVE&&!b.locked){
      int dx=(int)(e.getRawX()-tx),dy=(int)(e.getRawY()-ty);
      if(Math.abs(dx)>8||Math.abs(dy)>8)moved=true;
      b.p.x=sx+dx;b.p.y=sy+dy;wm.updateViewLayout(b.view,b.p);return true;}
+    if(e.getAction()==MotionEvent.ACTION_UP&&moved){
+     b.sp.edit().putInt("posX",b.p.x).putInt("posY",b.p.y).apply();
+    }
     if(e.getAction()==MotionEvent.ACTION_UP&&!moved){
      if(System.currentTimeMillis()-downAt>500){
       open=true;panelOwner=b;scenesTab(0);
@@ -138,7 +149,9 @@ public class FloatingService extends Service{
     return true;
    }
   });
-  bubbles.add(b);refreshBubble(b);wm.addView(b.view,b.p);
+  bubbles.add(b);
+  sp.edit().putInt("bubbleCount",bubbles.size()).apply();
+  refreshBubble(b);wm.addView(b.view,b.p);
   return b;
  }
  String valsString(JSONArray a){
@@ -252,55 +265,62 @@ public class FloatingService extends Service{
  }
  void controlTab(){
   body.removeAllViews();
+  final Bubble o=owner();if(o==null)return;
   LinearLayout r1=row();TextView a=t("Run Until Stopped",14,"#FFFFFF");
   a.setLayoutParams(new LinearLayout.LayoutParams(0,-2,1));r1.addView(a);
-  Switch until=new Switch(this);until.setChecked(runUntil);
+  Switch until=new Switch(this);until.setChecked(o.runUntil);
   until.setOnCheckedChangeListener((v,on)->{
-   runUntil=on;
-   for(Bubble b:bubbles)if(b.counting){
-    b.startTime=System.currentTimeMillis();
-    handler.removeCallbacks(b.tick);handler.post(b.tick);}
+   o.runUntil=on;
+   o.sp.edit().putBoolean("runUntil",on).apply();
+   if(o.counting){
+    o.startTime=System.currentTimeMillis();
+    handler.removeCallbacks(o.tick);handler.post(o.tick);}
   });
   r1.addView(until);body.addView(r1);
   LinearLayout r2=row();TextView b=t("Run Duration",14,"#FFFFFF");
   b.setLayoutParams(new LinearLayout.LayoutParams(0,-2,1));r2.addView(b);
-  TextView dur=t(String.format("%.1fs",duration),13,"#8FA6B5");r2.addView(dur);body.addView(r2);
-  SeekBar s1=new SeekBar(this);s1.setMax(100);s1.setProgress((int)(duration*10));
+  TextView dur=t(String.format("%.1fs",o.duration),13,"#8FA6B5");r2.addView(dur);body.addView(r2);
+  SeekBar s1=new SeekBar(this);s1.setMax(100);s1.setProgress((int)(o.duration*10));
   s1.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener(){
    public void onProgressChanged(SeekBar s,int p,boolean u){
-    duration=Math.max(0.5,p/10.0);dur.setText(String.format("%.1fs",duration));}
+    o.duration=Math.max(0.5,p/10.0);
+    o.sp.edit().putLong("duration",Double.doubleToLongBits(o.duration)).apply();
+    dur.setText(String.format("%.1fs",o.duration));}
    public void onStartTrackingTouch(SeekBar s){}public void onStopTrackingTouch(SeekBar s){}});
   body.addView(s1);
   LinearLayout r3=row();TextView c=t("Floating Button Size",14,"#FFFFFF");
   c.setLayoutParams(new LinearLayout.LayoutParams(0,-2,1));r3.addView(c);
-  TextView pct=t(sp.getInt("appSize",100)+"%",13,"#8FA6B5");r3.addView(pct);body.addView(r3);
-  SeekBar s2=new SeekBar(this);s2.setMax(100);s2.setProgress(sp.getInt("appSize",100));
+  TextView pct=t(o.sp.getInt("appSize",100)+"%",13,"#8FA6B5");r3.addView(pct);body.addView(r3);
+  SeekBar s2=new SeekBar(this);s2.setMax(100);s2.setProgress(o.sp.getInt("appSize",100));
   s2.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener(){
    public void onProgressChanged(SeekBar s,int p,boolean u){
     pct.setText(p+"%");
-    for(Bubble bb:bubbles){bb.sp.edit().putInt("appSize",p).apply();refreshBubble(bb);}}
+    o.sp.edit().putInt("appSize",p).apply();refreshBubble(o);}
    public void onStartTrackingTouch(SeekBar s){}public void onStopTrackingTouch(SeekBar s){}});
   body.addView(s2);
   LinearLayout r5=row();TextView e=t("Bubble Transparency",14,"#FFFFFF");
   e.setLayoutParams(new LinearLayout.LayoutParams(0,-2,1));r5.addView(e);
-  TextView alphaPct=t(sp.getInt("bubbleAlpha",100)+"%",13,"#8FA6B5");r5.addView(alphaPct);body.addView(r5);
-  SeekBar s3=new SeekBar(this);s3.setMax(100);s3.setProgress(sp.getInt("bubbleAlpha",100));
+  TextView alphaPct=t(o.sp.getInt("bubbleAlpha",100)+"%",13,"#8FA6B5");r5.addView(alphaPct);body.addView(r5);
+  SeekBar s3=new SeekBar(this);s3.setMax(100);s3.setProgress(o.sp.getInt("bubbleAlpha",100));
   s3.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener(){
    public void onProgressChanged(SeekBar s,int p,boolean u){
     alphaPct.setText(p+"%");
-    for(Bubble bb:bubbles){bb.sp.edit().putInt("bubbleAlpha",p).apply();refreshBubble(bb);}}
+    o.sp.edit().putInt("bubbleAlpha",p).apply();refreshBubble(o);}
    public void onStartTrackingTouch(SeekBar s){}public void onStopTrackingTouch(SeekBar s){}});
   body.addView(s3);
   LinearLayout r4=row();TextView d=t("Lock Button Position",14,"#FFFFFF");
   d.setLayoutParams(new LinearLayout.LayoutParams(0,-2,1));r4.addView(d);
-  Switch lock=new Switch(this);lock.setChecked(locked);
-  lock.setOnCheckedChangeListener((v,on)->locked=on);r4.addView(lock);body.addView(r4);
+  Switch lock=new Switch(this);lock.setChecked(o.locked);
+  lock.setOnCheckedChangeListener((v,on)->{
+   o.locked=on;o.sp.edit().putBoolean("locked",on).apply();
+  });r4.addView(lock);body.addView(r4);
   TextView custom=t("Customize Floating\nButton        ›",14,"#FFFFFF");
   custom.setBackground(bd("#121E29",12,"#263645"));custom.setPadding(dp(14),dp(12),dp(14),dp(12));
   LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,-2);p.setMargins(0,dp(10),0,0);
   custom.setLayoutParams(p);body.addView(custom);
   custom.setOnClickListener(v->{
    Intent i=new Intent(this,FloatSettingsActivity.class);
+   i.putExtra("bubbleIndex",bubbles.indexOf(o));
    i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);startActivity(i);
   });
  }
@@ -370,7 +390,9 @@ public class FloatingService extends Service{
   boolean add=intent!=null&&intent.getBooleanExtra("add",false);
   if(wm==null){
    wm=(WindowManager)getSystemService(WINDOW_SERVICE);
-   makeBox();makeBubble();
+   makeBox();
+   int count=Math.max(1,sp.getInt("bubbleCount",1));
+   for(int i=0;i<count;i++)makeBubble();
   }else if(add){
    makeBubble();
   }else{
