@@ -1,7 +1,17 @@
 package com.joannka.ping;
 import android.app.*;import android.content.*;import android.graphics.*;import android.graphics.drawable.*;import android.os.*;import android.view.*;import android.widget.*;
 public class FloatingService extends Service{
- WindowManager wm;LinearLayout panel,body;TextView ghost;boolean open=false,locked=false;
+ WindowManager wm;LinearLayout panel,body;TextView ghost,counter;boolean open=false,locked=false;
+ Handler handler=new Handler(Looper.getMainLooper());long startTime;
+ double duration=2.0;boolean runUntil=false;
+ Runnable tick=new Runnable(){public void run(){
+  if(counter!=null){
+   double s=(System.currentTimeMillis()-startTime)/1000.0;
+   if(!runUntil&&duration>0)s=s%duration;
+   counter.setText(String.format("%.2f",s));
+  }
+  handler.postDelayed(this,50);
+ }};
  int dp(int v){return(int)(v*getResources().getDisplayMetrics().density);}
  GradientDrawable bg(String c,int r){GradientDrawable g=new GradientDrawable();g.setColor(Color.parseColor(c));g.setCornerRadius(dp(r));return g;}
  GradientDrawable bd(String c,int r,String s){GradientDrawable g=bg(c,r);g.setStroke(dp(1),Color.parseColor(s));return g;}
@@ -57,33 +67,33 @@ public class FloatingService extends Service{
   body.removeAllViews();
   LinearLayout r1=row();TextView a=t("Run Until Stopped",17,"#FFFFFF");
   a.setLayoutParams(new LinearLayout.LayoutParams(0,-2,1));r1.addView(a);
-  r1.addView(new Switch(this));body.addView(r1);
-
+  Switch until=new Switch(this);until.setChecked(runUntil);
+  until.setOnCheckedChangeListener((v,on)->{runUntil=on;startTime=System.currentTimeMillis();});
+  r1.addView(until);body.addView(r1);
   LinearLayout r2=row();TextView b=t("Run Duration",17,"#FFFFFF");
   b.setLayoutParams(new LinearLayout.LayoutParams(0,-2,1));r2.addView(b);
-  TextView dur=t("2.0s",16,"#8FA6B5");r2.addView(dur);body.addView(r2);
-  SeekBar s1=new SeekBar(this);s1.setMax(100);s1.setProgress(20);
+  TextView dur=t(String.format("%.1fs",duration),16,"#8FA6B5");r2.addView(dur);body.addView(r2);
+  SeekBar s1=new SeekBar(this);s1.setMax(100);s1.setProgress((int)(duration*10));
   s1.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener(){
-   public void onProgressChanged(SeekBar s,int p,boolean u){dur.setText(String.format("%.1fs",p/10.0));}
+   public void onProgressChanged(SeekBar s,int p,boolean u){
+    duration=Math.max(0.5,p/10.0);
+    dur.setText(String.format("%.1fs",duration));
+    startTime=System.currentTimeMillis();
+   }
    public void onStartTrackingTouch(SeekBar s){}public void onStopTrackingTouch(SeekBar s){}});
   body.addView(s1);
-
   LinearLayout r3=row();TextView c=t("Floating Button Size",17,"#FFFFFF");
   c.setLayoutParams(new LinearLayout.LayoutParams(0,-2,1));r3.addView(c);
   TextView pct=t("96%",16,"#8FA6B5");r3.addView(pct);body.addView(r3);
   SeekBar s2=new SeekBar(this);s2.setMax(100);s2.setProgress(96);
   s2.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener(){
-   public void onProgressChanged(SeekBar s,int p,boolean u){
-    pct.setText(p+"%");int size=dp(30+p/2);
-    ghost.setLayoutParams(new LinearLayout.LayoutParams(size,size));}
+   public void onProgressChanged(SeekBar s,int p,boolean u){pct.setText(p+"%");}
    public void onStartTrackingTouch(SeekBar s){}public void onStopTrackingTouch(SeekBar s){}});
   body.addView(s2);
-
   LinearLayout r4=row();TextView d=t("Lock Button Position",17,"#FFFFFF");
   d.setLayoutParams(new LinearLayout.LayoutParams(0,-2,1));r4.addView(d);
-  Switch lock=new Switch(this);
+  Switch lock=new Switch(this);lock.setChecked(locked);
   lock.setOnCheckedChangeListener((v,on)->locked=on);r4.addView(lock);body.addView(r4);
-
   TextView custom=t("Customize Floating\nButton        ›",17,"#FFFFFF");
   custom.setBackground(bd("#121E29",12,"#263645"));custom.setPadding(dp(14),dp(12),dp(14),dp(12));
   LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,-2);p.setMargins(0,dp(10),0,0);
@@ -99,13 +109,20 @@ public class FloatingService extends Service{
  }
 
  public int onStartCommand(Intent intent,int flags,int startId){
-  if(panel!=null)return START_STICKY;
+  if(panel!=null){startTime=System.currentTimeMillis();return START_STICKY;}
   wm=(WindowManager)getSystemService(WINDOW_SERVICE);
-  panel=col();
+  panel=col();panel.setGravity(Gravity.CENTER_HORIZONTAL);
 
-  ghost=t("👻",22,"#FFFFFF");ghost.setGravity(Gravity.CENTER);
+  counter=t("0.00",26,"#FFFFFF");counter.setGravity(Gravity.CENTER);
+  counter.setTypeface(null,Typeface.BOLD);
+  counter.setBackground(bd("#039BE5",18,"#FFFFFF"));
+  counter.setLayoutParams(new LinearLayout.LayoutParams(dp(96),dp(72)));
+  panel.addView(counter);
+
+  ghost=t("👻",20,"#FFFFFF");ghost.setGravity(Gravity.CENTER);
   ghost.setBackground(bd("#66000000",14,"#FFFFFF"));
-  ghost.setLayoutParams(new LinearLayout.LayoutParams(dp(54),dp(54)));
+  LinearLayout.LayoutParams gp=new LinearLayout.LayoutParams(dp(50),dp(50));
+  gp.setMargins(0,dp(8),0,0);ghost.setLayoutParams(gp);
   panel.addView(ghost);
 
   LinearLayout box=col();box.setBackground(bd("#F20A1622",18,"#263645"));
@@ -114,7 +131,7 @@ public class FloatingService extends Service{
   bp.setMargins(0,dp(8),0,0);box.setLayoutParams(bp);
 
   LinearLayout head=row();
-  TextView logo=t("⚡ Game",18,"#FFFFFF");head.addView(logo);
+  head.addView(t("⚡ Game",18,"#FFFFFF"));
   TextView logo2=t("Ping",18,"#00E676");
   logo2.setLayoutParams(new LinearLayout.LayoutParams(0,-2,1));head.addView(logo2);
   TextView collapse=t("☰◂",17,"#FFFFFF");
@@ -143,7 +160,7 @@ public class FloatingService extends Service{
    WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE,PixelFormat.TRANSLUCENT);
   p.gravity=Gravity.TOP|Gravity.START;p.x=dp(16);p.y=dp(180);
 
-  ghost.setOnTouchListener(new View.OnTouchListener(){
+  View.OnTouchListener drag=new View.OnTouchListener(){
    int sx,sy;float tx,ty;boolean moved;
    public boolean onTouch(View v,MotionEvent e){
     if(e.getAction()==MotionEvent.ACTION_DOWN){sx=p.x;sy=p.y;tx=e.getRawX();ty=e.getRawY();moved=false;return true;}
@@ -155,10 +172,17 @@ public class FloatingService extends Service{
      open=!open;box.setVisibility(open?View.VISIBLE:View.GONE);wm.updateViewLayout(panel,p);}
     return true;
    }
-  });
+  };
+  ghost.setOnTouchListener(drag);
+  counter.setOnTouchListener(drag);
 
   wm.addView(panel,p);
+  startTime=System.currentTimeMillis();
+  handler.post(tick);
   return START_STICKY;
  }
- public void onDestroy(){if(panel!=null)wm.removeView(panel);panel=null;super.onDestroy();}
+ public void onDestroy(){
+  handler.removeCallbacks(tick);
+  if(panel!=null)wm.removeView(panel);panel=null;super.onDestroy();
+ }
 }
