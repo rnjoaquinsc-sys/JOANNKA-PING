@@ -4,7 +4,7 @@ import java.io.*;import java.net.*;import java.nio.*;import java.util.*;import j
 public class PingVpnService extends VpnService{
  ParcelFileDescriptor tun;Thread reader;volatile boolean running=false;
  ExecutorService pool=Executors.newCachedThreadPool();
- ExecutorService tcpPool=Executors.newSingleThreadExecutor();
+ ExecutorService tcpPool=Executors.newCachedThreadPool();
  Map<String,DatagramSocket> sockets=new ConcurrentHashMap<>();
  Map<String,Conn> conns=new ConcurrentHashMap<>();
  int[] vals={0,0,60,60,25,25,1,1,0,0,0,0};
@@ -64,6 +64,9 @@ public class PingVpnService extends VpnService{
   long slot=(long)bytes*8/kbps;
   if(up){long at=Math.max(now,nextUpAt);nextUpAt=at+slot;return at-now;}
   long at=Math.max(now,nextDownAt);nextDownAt=at+slot;return at-now;
+ }
+ boolean bypassUdp(int serverPort){
+  return serverPort==53||serverPort==443;
  }
  public int onStartCommand(Intent intent,int flags,int startId){
   if(intent!=null&&intent.getBooleanExtra("stop",false)){stopVpn();return START_NOT_STICKY;}
@@ -148,20 +151,13 @@ public class PingVpnService extends VpnService{
  void handleIcmp(byte[] p,int off,byte[] srcIp,byte[] dstIp,int ver){
   if(p.length<off+8)return;
   if((p[off]&0xFF)!=8)return;
-  if(lost(false))return;
   byte[] seg=Arrays.copyOfRange(p,off,p.length);
   seg[0]=0;seg[2]=0;seg[3]=0;
   int cs=checksum(seg,0,seg.length);
   seg[2]=(byte)(cs>>8);seg[3]=(byte)cs;
-  long wait=delayMs(false);
-  if(wait>0){
-   pool.execute(()->{
-    try{Thread.sleep(wait);writeTun(buildIp(dstIp,srcIp,1,seg,ver));}
-    catch(Exception e){}
-   });
-  }else writeTun(buildIp(dstIp,srcIp,1,seg,ver));
+  writeTun(buildIp(dstIp,srcIp,1,seg,ver));
  }
-  byte[] normalizeIp(byte[] ip,int ver){
+ byte[] normalizeIp(byte[] ip,int ver){
   if(ip.length==16)return Arrays.copyOfRange(ip,12,16);
   return ip;
  }
@@ -188,9 +184,9 @@ public class PingVpnService extends VpnService{
      }
     }
    }
-   boolean dns=dstPort==53;
-   if(!dns&&lost(true))return;
-   long wait=dns?0:delayMs(true)+throttle(true,data.length);
+   boolean bypass=bypassUdp(dstPort);
+   if(!bypass&&lost(true))return;
+   long wait=bypass?0:delayMs(true)+throttle(true,data.length);
    if(wait>0)Thread.sleep(wait);
    if(!running)return;
    sock.send(new DatagramPacket(data,data.length,InetAddress.getByAddress(dstIp),dstPort));
@@ -203,12 +199,12 @@ public class PingVpnService extends VpnService{
    try{
     DatagramPacket dp=new DatagramPacket(buf,buf.length);
     sock.receive(dp);
-    boolean dns=clientPort==53;
-    if(!dns&&lost(false))continue;
+    boolean bypass=bypassUdp(dstPort);
+    if(!bypass&&lost(false))continue;
     byte[] data=Arrays.copyOf(dp.getData(),dp.getLength());
     byte[] fromIp=normalizeIp(dp.getAddress().getAddress(),ver);
     int fromPort=dp.getPort();
-    long wait=dns?0:delayMs(false)+throttle(false,data.length);
+    long wait=bypass?0:delayMs(false)+throttle(false,data.length);
     pool.execute(()->{
      try{
       if(wait>0)Thread.sleep(wait);
@@ -278,11 +274,7 @@ public class PingVpnService extends VpnService{
     if(skip<payloadLen){
      byte[] data=Arrays.copyOfRange(payload,skip,payloadLen);
      c.clientSeq=seq+payloadLen;
-     try{
-      long wait=delayMs(true)+throttle(true,data.length);
-      if(wait>0)Thread.sleep(wait);
-      c.queue.offer(data);
-     }catch(Exception e){}
+     c.queue.offer(data);
     }
    }
    writeTun(buildTcp(dstIp,srcIp,dstPort,srcPort,c.serverSeq,c.clientSeq,0x10,new byte[0],ver));
@@ -310,8 +302,6 @@ public class PingVpnService extends VpnService{
    int n;
    while(running&&!c.closed&&(n=in.read(buf))>0){
     byte[] data=Arrays.copyOf(buf,n);
-    long wait=delayMs(false)+throttle(false,data.length);
-    if(wait>0)Thread.sleep(wait);
     int off=0;
     while(off<data.length){
      int chunk=Math.min(1000,data.length-off);
