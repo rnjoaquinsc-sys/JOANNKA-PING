@@ -322,8 +322,8 @@ public class FloatingService extends Service{
   box=col();box.setBackground(bd("#F20A1622",18,"#263645"));
   box.setPadding(dp(14),dp(12),dp(14),dp(12));box.setVisibility(View.GONE);
   LinearLayout head=row();
-  head.addView(t("🔥 JOANNKA ",15,"#FF073A"));
-  TextView logo2=t("PING 🔥",15,"#FF073A");
+  TextView logo2=t("🔥 JOANNKA PING 🔥",13,"#FF073A");
+  logo2.setSingleLine(true);
   logo2.setLayoutParams(new LinearLayout.LayoutParams(0,-2,1));head.addView(logo2);
   TextView collapse=t("☰◂",17,"#FFFFFF");
   collapse.setOnClickListener(v->{
