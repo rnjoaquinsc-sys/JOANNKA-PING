@@ -62,8 +62,7 @@ public class FloatingService extends Service{
  }
  void setLag(boolean on){
   Intent i=new Intent(this,PingVpnService.class);
-  if(on)i.putExtra("active",true);
-  else i.putExtra("stop",true);
+  i.putExtra("active",on);
   startService(i);
  }
  void reloadVpn(){
