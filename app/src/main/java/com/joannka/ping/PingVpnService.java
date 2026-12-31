@@ -80,7 +80,7 @@ public class PingVpnService extends VpnService{
   b.addRoute("0.0.0.0",0);
   b.addDnsServer("8.8.8.8");
   b.addDnsServer("1.1.1.1");
-  b.setMtu(1500);
+  b.setMtu(1280);
   SharedPreferences sp=getSharedPreferences("float",MODE_PRIVATE);
   String game=sp.getString("gamePackage","");
   boolean onlyGame=false;
@@ -293,7 +293,7 @@ public class PingVpnService extends VpnService{
     if(wait>0)Thread.sleep(wait);
     int off=0;
     while(off<data.length){
-     int chunk=Math.min(1200,data.length-off);
+     int chunk=Math.min(1000,data.length-off);
      long limit=System.currentTimeMillis()+3000;
      while(running&&!c.closed&&c.serverSeq-c.clientAck>30000
       &&System.currentTimeMillis()<limit)Thread.sleep(10);
@@ -352,7 +352,7 @@ public class PingVpnService extends VpnService{
   bb.put((byte)(syn?0x60:0x50));bb.put((byte)flags);
   bb.putShort((short)65535);
   bb.putShort((short)0);bb.putShort((short)0);
-  if(syn){bb.put((byte)2);bb.put((byte)4);bb.putShort((short)1200);}
+  if(syn){bb.put((byte)2);bb.put((byte)4);bb.putShort((short)1000);}
   bb.put(data);
   byte[] seg=bb.array();
   int cs=tcpChecksum(src,dst,seg);
