@@ -1,209 +1,194 @@
 package com.joannka.ping;
-import android.app.*;import android.content.*;import android.graphics.*;import android.graphics.drawable.*;import android.os.*;import android.view.*;import android.widget.*;
-public class FloatSettingsActivity extends Activity{
- SharedPreferences sp;TextView preview;LinearLayout body;
- String[] palette={"#FFFFFF","#0A0F14","#263645","#039BE5","#FF5252","#FFCC80","#00E676","#E040FB","#B0BEC5","#7C4DFF"};
+import android.app.*;import android.content.*;import android.graphics.*;import android.graphics.drawable.*;import android.os.*;import android.text.*;import android.view.*;import android.widget.*;
+import org.json.*;
+public class SceneSettingsActivity extends Activity{
+ SharedPreferences sp;LinearLayout root;int tab=0,selected=0;
+ String[][] scenes={
+  {"♡","Login and Matchmaking","Simulates a slow network during login, authentication, list loading, and queue entry to test lobby flows."},
+  {"⚡","Skill Cast Stability","Adds light jitter and slight packet loss to test cast timing, interrupts, and hit feedback consistency."},
+  {"➤","High-Latency Duel","Simulates a high-latency firefight to validate pre-aiming, target tracking, and leading shots."},
+  {"◎","Movement and Positioning","Simulates moderate latency and obvious jitter to verify movement, mobility skills, and position judgment."},
+  {"≋","Teamfight High Jitter","Simulates heavy jitter and sustained packet loss during teamfights to test combat control and state synchronization."},
+  {"⌖","Looting and Angle Holding","Simulates light stutter and fluctuation during tactical rotation to test camera switching, scouting, and angle holding."},
+  {"🏆","Final Circle Stress Test","Simulates extreme late-game latency, jitter, and burst loss to validate stability in chaotic final-circle fights."},
+  {"⚔","MOBA Teamfight Combo","Designed to test combo timing, crowd-control chains, and skill feedback during MOBA teamfights."}};
  int dp(int v){return(int)(v*getResources().getDisplayMetrics().density);}
  GradientDrawable bg(String c,int r){GradientDrawable g=new GradientDrawable();g.setColor(Color.parseColor(c));g.setCornerRadius(dp(r));return g;}
- GradientDrawable bd(String c,int r,String s,int w){GradientDrawable g=bg(c,r);g.setStroke(dp(w),Color.parseColor(s));return g;}
+ GradientDrawable bd(String c,int r,String s){GradientDrawable g=bg(c,r);g.setStroke(dp(1),Color.parseColor(s));return g;}
  TextView t(String s,int z,String c){TextView v=new TextView(this);v.setText(s);v.setTextSize(z);v.setTextColor(Color.parseColor(c));return v;}
  LinearLayout col(){LinearLayout l=new LinearLayout(this);l.setOrientation(LinearLayout.VERTICAL);return l;}
  LinearLayout row(){LinearLayout l=new LinearLayout(this);l.setOrientation(LinearLayout.HORIZONTAL);l.setGravity(Gravity.CENTER_VERTICAL);return l;}
- LinearLayout card(String title){
-  LinearLayout c=col();c.setBackground(bd("#141E28",16,"#263645",1));
+ JSONArray customs(){
+  try{return new JSONArray(sp.getString("customScenes","[]"));}
+  catch(Exception e){return new JSONArray();}
+ }
+ LinearLayout sceneCard(String icon,String name,String desc,boolean sel,Runnable click){
+  LinearLayout c=col();c.setBackground(bd("#121E29",16,sel?"#00E676":"#263645"));
+  c.setPadding(dp(14),dp(14),dp(14),dp(14));
+  LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,-2);p.setMargins(0,0,0,dp(12));
+  c.setLayoutParams(p);
+  LinearLayout r=row();
+  TextView ic=t(icon,18,"#FFFFFF");ic.setGravity(Gravity.CENTER);
+  ic.setBackground(bg(sel?"#00C853":"#2A3947",10));
+  ic.setLayoutParams(new LinearLayout.LayoutParams(dp(48),dp(48)));r.addView(ic);
+  TextView n=t(name+"  ♛",18,"#E8F1F8");n.setPadding(dp(12),0,0,0);
+  n.setLayoutParams(new LinearLayout.LayoutParams(0,-2,1));r.addView(n);
+  r.addView(t(sel?"✓":"⋮",20,sel?"#00E676":"#63798C"));c.addView(r);
+  TextView d=t(desc,15,"#63798C");d.setPadding(dp(60),dp(4),0,0);c.addView(d);
+  c.setOnClickListener(v->click.run());return c;
+ }
+ void showList(){
+  root.removeAllViews();
+  LinearLayout head=row();
+  TextView back=t("‹",32,"#FFFFFF");back.setOnClickListener(v->finish());head.addView(back);
+  LinearLayout titles=col();titles.setPadding(dp(10),0,0,0);
+  titles.setLayoutParams(new LinearLayout.LayoutParams(0,-2,1));
+  titles.addView(t("Scene Settings",24,"#FFFFFF"));
+  titles.addView(t("Floating Button 1",17,"#8FA6B5"));head.addView(titles);
+  TextView plus=t("＋",22,"#FFFFFF");plus.setGravity(Gravity.CENTER);
+  plus.setBackground(bd("#0A1622",24,"#63798C"));
+  plus.setLayoutParams(new LinearLayout.LayoutParams(dp(44),dp(44)));
+  plus.setOnClickListener(v->showAdd());head.addView(plus);root.addView(head);
+  LinearLayout tabs=row();tabs.setPadding(0,dp(18),0,dp(14));
+  String[] names={"All","System","Custom"};
+  for(int i=0;i<3;i++){final int idx=i;
+   TextView v=t(names[i],16,tab==i?"#FFFFFF":"#B9CBD8");v.setGravity(Gravity.CENTER);
+   v.setPadding(dp(18),dp(8),dp(18),dp(8));
+   v.setBackground(bd(tab==i?"#00D65F":"#141E28",9,tab==i?"#00D65F":"#33424F"));
+   LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-2,-2);p.setMargins(0,0,dp(10),0);
+   v.setLayoutParams(p);v.setOnClickListener(x->{tab=idx;showList();});tabs.addView(v);
+  }
+  root.addView(tabs);
+  if(tab!=2){
+   for(int i=0;i<scenes.length;i++){final int idx=i;
+    root.addView(sceneCard(scenes[i][0],scenes[i][1],scenes[i][2],selected==i,
+     ()->{selected=idx;sp.edit().putInt("selectedScene",idx).apply();showList();}));
+   }
+  }
+  if(tab!=1){
+   JSONArray arr=customs();
+   for(int i=0;i<arr.length();i++){
+    try{JSONObject o=arr.getJSONObject(i);
+     root.addView(sceneCard("★",o.optString("name"),o.optString("desc"),false,
+      ()->Toast.makeText(this,o.optString("name")+" selected",Toast.LENGTH_SHORT).show()));
+    }catch(Exception e){}
+   }
+   if(tab==2&&arr.length()==0){
+    TextView p2=t("＋",22,"#FFFFFF");p2.setGravity(Gravity.CENTER);
+    p2.setBackground(bd("#141E28",26,"#33424F"));
+    LinearLayout.LayoutParams pp=new LinearLayout.LayoutParams(dp(52),dp(52));
+    pp.gravity=Gravity.CENTER_HORIZONTAL;pp.setMargins(0,dp(24),0,dp(14));
+    p2.setLayoutParams(pp);p2.setOnClickListener(v->showAdd());root.addView(p2);
+    TextView a=t("Add Custom Scene",21,"#E8F1F8");a.setGravity(Gravity.CENTER);root.addView(a);
+    TextView b=t("You haven't created any custom scenes yet. Create your own test scene for a more accurate network simulation experience.",15,"#63798C");
+    b.setGravity(Gravity.CENTER);b.setPadding(dp(24),dp(8),dp(24),0);root.addView(b);
+   }
+  }
+ }
+ EditText field(String hint){
+  EditText e=new EditText(this);e.setHint(hint);
+  e.setHintTextColor(Color.parseColor("#63798C"));
+  e.setTextColor(Color.WHITE);e.setTextSize(17);
+  e.setBackground(bd("#0A1622",10,"#263645"));
+  e.setPadding(dp(14),dp(12),dp(14),dp(12));
+  LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,-2);p.setMargins(0,dp(6),0,dp(12));
+  e.setLayoutParams(p);return e;
+ }
+ void numField(LinearLayout parent,String label,String unit){
+  parent.addView(t(label,16,"#B9CBD8"));
+  LinearLayout r=row();r.setBackground(bd("#0A1622",10,"#263645"));
+  r.setPadding(dp(14),dp(4),dp(14),dp(4));
+  LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,-2);p.setMargins(0,dp(6),0,dp(12));
+  r.setLayoutParams(p);
+  EditText e=new EditText(this);e.setText("0");e.setTextColor(Color.WHITE);e.setTextSize(20);
+  e.setBackground(null);e.setInputType(InputType.TYPE_CLASS_NUMBER);
+  e.setLayoutParams(new LinearLayout.LayoutParams(0,-2,1));r.addView(e);
+  r.addView(t(unit,15,"#63798C"));parent.addView(r);
+ }
+ LinearLayout section(String title){
+  LinearLayout c=col();c.setBackground(bd("#121E29",16,"#263645"));
   c.setPadding(dp(14),dp(12),dp(14),dp(12));
   LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,-2);p.setMargins(0,0,0,dp(12));
   c.setLayoutParams(p);
-  TextView h=t(title+"   ⌄",19,"#E8F1F8");h.setPadding(0,0,0,dp(10));c.addView(h);
-  body.addView(c);return c;
+  LinearLayout head=row();
+  TextView h=t(title+"  ⓘ",18,"#E8F1F8");
+  h.setLayoutParams(new LinearLayout.LayoutParams(0,-2,1));head.addView(h);
+  TextView arrow=t("⌄",22,"#B9CBD8");head.addView(arrow);c.addView(head);
+  LinearLayout fields=col();fields.setPadding(0,dp(10),0,0);c.addView(fields);
+  head.setOnClickListener(v->{
+   boolean show=fields.getVisibility()!=View.VISIBLE;
+   fields.setVisibility(show?View.VISIBLE:View.GONE);
+   arrow.setText(show?"⌄":"›");});
+  root.addView(c);return fields;
  }
- int withAlpha(String hex,int pct){
-  int c=Color.parseColor(hex);
-  return Color.argb(pct*255/100,Color.red(c),Color.green(c),Color.blue(c));
- }
- void refresh(){
-  int shape=sp.getInt("shape",2);
-  int radius=shape==0?0:shape==1?18:shape==2?60:8;
-  GradientDrawable g=new GradientDrawable();
-  g.setColor(withAlpha(sp.getString("bgColor","#0A0F14"),sp.getInt("bgOpacity",80)));
-  g.setCornerRadius(dp(radius));
-  g.setStroke(dp(Math.max(1,sp.getInt("borderWidth",10)/5)),
-   withAlpha(sp.getString("borderColor","#FFFFFF"),sp.getInt("borderOpacity",80)));
-  preview.setBackground(g);
-  preview.setTextColor(Color.parseColor(sp.getString("iconColor","#FFFFFF")));
-  int size=dp(60+sp.getInt("appSize",100)*60/100);
-  preview.setLayoutParams(new LinearLayout.LayoutParams(size,size));
- }
- void colors(LinearLayout parent,String key,String def){
-  LinearLayout r=null;TextView[] dots=new TextView[palette.length];
-  for(int i=0;i<palette.length;i++){
-   if(i%5==0){r=row();parent.addView(r);}
-   final int idx=i;
-   TextView d=t("",14,"#FFFFFF");dots[i]=d;
-   GradientDrawable g=new GradientDrawable();g.setShape(GradientDrawable.OVAL);
-   g.setColor(Color.parseColor(palette[i]));
-   boolean sel=palette[i].equals(sp.getString(key,def));
-   g.setStroke(dp(sel?3:1),Color.parseColor(sel?"#00E676":"#33424F"));
-   d.setBackground(g);
-   LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(dp(46),dp(46));
-   p.setMargins(0,0,dp(10),dp(10));d.setLayoutParams(p);
-   d.setOnClickListener(v->{
-    sp.edit().putString(key,palette[idx]).apply();refresh();
-    for(int j=0;j<dots.length;j++){
-     GradientDrawable gg=new GradientDrawable();gg.setShape(GradientDrawable.OVAL);
-     gg.setColor(Color.parseColor(palette[j]));
-     gg.setStroke(dp(j==idx?3:1),Color.parseColor(j==idx?"#00E676":"#33424F"));
-     dots[j].setBackground(gg);
-    }
-   });
-   r.addView(d);
-  }
- }
- void slider(LinearLayout parent,String label,String key,int def){
-  LinearLayout r=row();
-  TextView l=t(label,16,"#B9CBD8");l.setLayoutParams(new LinearLayout.LayoutParams(0,-2,1));r.addView(l);
-  TextView val=t(sp.getInt(key,def)+"%",16,"#E8F1F8");r.addView(val);parent.addView(r);
-  SeekBar s=new SeekBar(this);s.setMax(100);s.setProgress(sp.getInt(key,def));
-  s.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener(){
-   public void onProgressChanged(SeekBar sb,int p,boolean u){
-    val.setText(p+"%");sp.edit().putInt(key,p).apply();refresh();}
-   public void onStartTrackingTouch(SeekBar sb){}
-   public void onStopTrackingTouch(SeekBar sb){}});
-  parent.addView(s);
- }
- void chips(LinearLayout parent,String[] names,String key,String def){
-  LinearLayout r=null;TextView[] cs=new TextView[names.length];
-  for(int i=0;i<names.length;i++){
-   if(i%3==0){r=row();parent.addView(r);}
-   final int idx=i;
-   boolean sel=names[i].equals(sp.getString(key,def));
-   TextView c=t(names[i],15,sel?"#FFFFFF":"#B9CBD8");cs[i]=c;
-   c.setGravity(Gravity.CENTER);c.setPadding(dp(10),dp(8),dp(10),dp(8));
-   c.setBackground(bd(sel?"#00D65F":"#1B2733",8,sel?"#00D65F":"#33424F",1));
-   LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-2,-2);
-   p.setMargins(0,0,dp(8),dp(8));c.setLayoutParams(p);
-   c.setOnClickListener(v->{
-    sp.edit().putString(key,names[idx]).apply();
-    for(int j=0;j<cs.length;j++){
-     boolean on=j==idx;
-     cs[j].setTextColor(Color.parseColor(on?"#FFFFFF":"#B9CBD8"));
-     cs[j].setBackground(bd(on?"#00D65F":"#1B2733",8,on?"#00D65F":"#33424F",1));
-    }
-   });
-   r.addView(c);
-  }
- }
- void designTab(){
-  body.removeAllViews();
-  LinearLayout shape=card("Background Shape");
-  String[] shapes={"■","▢","●","⬟"};LinearLayout sr=row();
-  for(int i=0;i<4;i++){final int idx=i;
-   boolean sel=sp.getInt("shape",2)==i;
-   TextView v=t(shapes[i],26,sel?"#00E676":"#14532D");v.setGravity(Gravity.CENTER);
-   v.setBackground(bd("#1B2733",10,sel?"#00E676":"#263645",1));
-   LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(dp(64),dp(64));
-   p.setMargins(0,0,dp(10),0);v.setLayoutParams(p);
-   v.setOnClickListener(x->{sp.edit().putInt("shape",idx).apply();refresh();designTab();});
-   sr.addView(v);
-  }
-  shape.addView(sr);
-  LinearLayout size=card("Background Size");
-  slider(size,"Appearance Size","appSize",100);
-  LinearLayout bgc=card("Background Color");
-  colors(bgc,"bgColor","#0A0F14");
-  slider(bgc,"Background Opacity","bgOpacity",80);
-  LinearLayout border=card("Background Border");
-  border.addView(t("Border Color",16,"#B9CBD8"));
-  colors(border,"borderColor","#FFFFFF");
-  slider(border,"Border Width","borderWidth",10);
-  slider(border,"Border Opacity","borderOpacity",80);
- }
- void displayTab(){
-  body.removeAllViews();
-  LinearLayout play=card("Play Icon Color");
-  colors(play,"iconColor","#FFFFFF");
-  LinearLayout stopShape=card("Stop Icon Shape");
-  chips(stopShape,new String[]{"⏸","■","🚫"},"stopShape","⏸");
-  LinearLayout stopSize=card("Stop Icon Size");
-  slider(stopSize,"Icon Size","stopSize",30);
-  LinearLayout stopColor=card("Stop Icon Color");
-  colors(stopColor,"stopColor","#FFFFFF");
-  LinearLayout cd=card("Countdown Style");
-  cd.addView(t("Background Effect Style",16,"#B9CBD8"));
-  chips(cd,new String[]{"🚫","▦","◐","◎"},"cdEffect","▦");
-  slider(cd,"Countdown Font Size","cdFont",30);
-  cd.addView(t("Countdown Decimal Places",16,"#B9CBD8"));
-  chips(cd,new String[]{"3","3.6","3.68"},"cdDecimals","3.68");
-  LinearLayout anim=card("Animation Background Color");
-  colors(anim,"animColor","#039BE5");
- }
- void interactionTab(){
-  body.removeAllViews();
-  String[] sounds={"None","Confirm 1","Confirm 2","Confirm 3","Gunshot 1","Gunshot 2",
-   "Gunshot 3","Knock 1","Knock 2","Knock 3","Drop 1","Drop 2","Drop 3",
-   "Glass 1","Glass 2","Glass 3"};
-  LinearLayout start=card("Start Sound");
-  start.addView(t("Choose a sound for starting the floating button",14,"#63798C"));
-  chips(start,sounds,"startSound","Confirm 2");
-  LinearLayout stop=card("Stop Sound");
-  stop.addView(t("Choose a sound for stopping the floating button",14,"#63798C"));
-  chips(stop,sounds,"stopSound","Confirm 2");
-  LinearLayout vib=card("Vibration");
-  vib.addView(t("Adjust haptic feedback when the floating button starts or stops.",14,"#63798C"));
-  String[] opts={"Vibrate on Start","Vibrate on Stop"};
-  for(String o:opts){
-   LinearLayout r=row();r.setPadding(0,dp(8),0,dp(8));
-   TextView tx=t(o,16,"#E8F1F8");tx.setLayoutParams(new LinearLayout.LayoutParams(0,-2,1));r.addView(tx);
-   Switch sw=new Switch(this);sw.setChecked(sp.getBoolean(o,true));
-   sw.setOnCheckedChangeListener((v,on)->sp.edit().putBoolean(o,on).apply());
-   r.addView(sw);vib.addView(r);
-  }
+ void showAdd(){
+  root.removeAllViews();
+  LinearLayout head=row();
+  TextView back=t("‹",32,"#FFFFFF");back.setOnClickListener(v->{tab=2;showList();});head.addView(back);
+  TextView title=t("  Add Scene",24,"#FFFFFF");
+  title.setLayoutParams(new LinearLayout.LayoutParams(0,-2,1));head.addView(title);
+  TextView floppy=t("💾",20,"#FFFFFF");head.addView(floppy);root.addView(head);
+  TextView nameLabel=t("* Scene Name",17,"#E8F1F8");nameLabel.setPadding(0,dp(18),0,0);
+  root.addView(nameLabel);
+  EditText name=field("Enter scene name");root.addView(name);
+  LinearLayout descHead=row();
+  TextView dl=t("Description",17,"#E8F1F8");
+  dl.setLayoutParams(new LinearLayout.LayoutParams(0,-2,1));descHead.addView(dl);
+  TextView count=t("0/80",14,"#63798C");descHead.addView(count);root.addView(descHead);
+  EditText desc=field("Please enter the description of the current scene");
+  desc.setFilters(new InputFilter[]{new InputFilter.LengthFilter(80)});
+  desc.addTextChangedListener(new TextWatcher(){
+   public void afterTextChanged(Editable e){count.setText(e.length()+"/80");}
+   public void beforeTextChanged(CharSequence s,int a,int b,int c){}
+   public void onTextChanged(CharSequence s,int a,int b,int c){}});
+  root.addView(desc);
+  LinearLayout bw=section("🌐 Bandwidth");
+  numField(bw,"Uplink Bandwidth","kbps");numField(bw,"Downlink Bandwidth","kbps");
+  LinearLayout lat=section("⇌ Latency");
+  numField(lat,"Uplink Latency","ms");numField(lat,"Downlink Latency","ms");
+  LinearLayout jit=section("≋ Jitter");
+  numField(jit,"Uplink Jitter","ms");numField(jit,"Downlink Jitter","ms");
+  LinearLayout loss=section("% Random Packet Loss");
+  numField(loss,"Uplink Random Packet Loss (0-100)","%");
+  numField(loss,"Downlink Random Packet Loss (0-100)","%");
+  LinearLayout up=section("↑ Uplink Continuous Loss");
+  up.addView(t("Please configure both fields to enable this feature",14,"#63798C"));
+  numField(up,"Uplink Continuous Loss(Drop)","ms");
+  numField(up,"Uplink Continuous Loss(Release)","ms");
+  LinearLayout down=section("↓ Downlink Continuous Loss");
+  down.addView(t("Please configure both fields to enable this feature",14,"#63798C"));
+  numField(down,"Downlink Continuous Loss(Drop)","ms");
+  numField(down,"Downlink Continuous Loss(Release)","ms");
+  root.addView(t("Network Control Protocol  ⓘ",17,"#E8F1F8"));
+  Spinner protocol=new Spinner(this);
+  protocol.setAdapter(new ArrayAdapter<>(this,android.R.layout.simple_spinner_dropdown_item,
+   new String[]{"ALL","TCP","UDP","ICMP"}));
+  protocol.setBackground(bd("#0A1622",10,"#263645"));
+  LinearLayout.LayoutParams spp=new LinearLayout.LayoutParams(-1,dp(52));
+  spp.setMargins(0,dp(8),0,dp(16));protocol.setLayoutParams(spp);
+  root.addView(protocol);
+  Button save=new Button(this);save.setText("Save");save.setTextSize(18);
+  save.setTextColor(Color.WHITE);save.setAllCaps(false);
+  save.setBackground(bg("#00D65F",12));save.setPadding(0,dp(14),0,dp(14));
+  save.setOnClickListener(v->{
+   String n=name.getText().toString().trim();
+   if(n.isEmpty()){Toast.makeText(this,"Enter scene name",Toast.LENGTH_SHORT).show();return;}
+   try{JSONArray arr=customs();JSONObject o=new JSONObject();
+    o.put("name",n);o.put("desc",desc.getText().toString());
+    o.put("protocol",protocol.getSelectedItem().toString());
+    arr.put(o);sp.edit().putString("customScenes",arr.toString()).apply();
+   }catch(Exception e){}
+   Toast.makeText(this,"Scene saved",Toast.LENGTH_SHORT).show();
+   tab=2;showList();
+  });
+  floppy.setOnClickListener(v->save.performClick());
+  root.addView(save);
  }
  protected void onCreate(Bundle b){super.onCreate(b);
   sp=getSharedPreferences("float",MODE_PRIVATE);
+  selected=sp.getInt("selectedScene",0);
   ScrollView sc=new ScrollView(this);sc.setBackgroundColor(Color.parseColor("#06121C"));
-  LinearLayout root=col();root.setPadding(dp(14),dp(12),dp(14),dp(26));sc.addView(root);
-  LinearLayout head=row();
-  TextView back=t("‹",30,"#FFFFFF");back.setOnClickListener(v->finish());head.addView(back);
-  TextView title=t("  Float Settings",24,"#FFFFFF");
-  title.setLayoutParams(new LinearLayout.LayoutParams(0,-2,1));head.addView(title);
-  TextView reset=t("↻",24,"#B9CBD8");
-  reset.setOnClickListener(v->{sp.edit().clear().apply();recreate();});
-  head.addView(reset);root.addView(head);
-  LinearLayout fb=row();fb.setPadding(0,dp(18),0,dp(8));
-  TextView fbt=t("Floating Button",20,"#8FA6B5");
-  fbt.setLayoutParams(new LinearLayout.LayoutParams(0,-2,1));fb.addView(fbt);
-  for(int i=1;i<=4;i++){
-   TextView n=t(" "+i+" ",16,i==1?"#00E676":"#63798C");n.setGravity(Gravity.CENTER);
-   n.setBackground(bd("#0A1622",20,i==1?"#00E676":"#33424F",1));
-   LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(dp(36),dp(36));
-   p.setMargins(dp(6),0,0,0);n.setLayoutParams(p);fb.addView(n);
-  }
-  root.addView(fb);
-  LinearLayout prevWrap=col();prevWrap.setGravity(Gravity.CENTER_HORIZONTAL);
-  prevWrap.setPadding(0,dp(18),0,dp(18));
-  preview=t("🪄",44,"#FFFFFF");preview.setGravity(Gravity.CENTER);
-  prevWrap.addView(preview);root.addView(prevWrap);
-  refresh();
-  LinearLayout tabs=row();
-  String[] names={"Design","Display","Interaction"};TextView[] tv=new TextView[3];
-  for(int i=0;i<3;i++){final int idx=i;
-   TextView v=t(names[i],17,i==0?"#FFFFFF":"#B9CBD8");tv[i]=v;v.setGravity(Gravity.CENTER);
-   v.setPadding(0,dp(9),0,dp(9));
-   v.setBackground(bd(i==0?"#00D65F":"#141E28",9,i==0?"#00D65F":"#33424F",1));
-   LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,-2,1);
-   p.setMargins(0,0,dp(8),dp(14));v.setLayoutParams(p);
-   v.setOnClickListener(x->{
-    for(int j=0;j<3;j++){
-     tv[j].setTextColor(Color.parseColor(j==idx?"#FFFFFF":"#B9CBD8"));
-     tv[j].setBackground(bd(j==idx?"#00D65F":"#141E28",9,j==idx?"#00D65F":"#33424F",1));
-    }
-    if(idx==0)designTab();else if(idx==1)displayTab();else interactionTab();
-   });
-   tabs.addView(v);
-  }
-  root.addView(tabs);
-  body=col();root.addView(body);
-  designTab();setContentView(sc);
+  root=col();root.setPadding(dp(14),dp(12),dp(14),dp(26));sc.addView(root);
+  showList();setContentView(sc);
  }
 }
