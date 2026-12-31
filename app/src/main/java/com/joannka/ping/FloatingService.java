@@ -159,14 +159,15 @@ public class FloatingService extends Service{
     LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,-2);p.setMargins(0,0,0,dp(8));
     c.setLayoutParams(p);
     LinearLayout r=row();
-    TextView ic=t("★",16,"#FFFFFF");ic.setGravity(Gravity.CENTER);
+    TextView ic=t("★",13,"#FFFFFF");ic.setGravity(Gravity.CENTER);
     ic.setBackground(bg(sel?"#FF073A":"#2A3947",8));
-    ic.setLayoutParams(new LinearLayout.LayoutParams(dp(34),dp(34)));r.addView(ic);
-    TextView name=t(nm+"  ♛",17,"#FFFFFF");
+    ic.setLayoutParams(new LinearLayout.LayoutParams(dp(28),dp(28)));r.addView(ic);
+    TextView name=t(nm+"  ♛",14,"#FFFFFF");name.setSingleLine(true);
     name.setLayoutParams(new LinearLayout.LayoutParams(0,-2,1));r.addView(name);
-    if(sel)r.addView(t("✓",16,"#FF073A"));
+    if(sel)r.addView(t("✓",13,"#FF073A"));
     c.addView(r);
-    TextView desc=t(ds,15,"#63798C");desc.setPadding(dp(42),0,0,0);c.addView(desc);
+    TextView desc=t(ds,12,"#63798C");desc.setSingleLine(true);
+    desc.setPadding(dp(36),0,0,0);c.addView(desc);
     c.setOnClickListener(v->{
      sp.edit().putString("activeVals",vs).apply();reloadVpn();scenesTab(0);
     });
@@ -177,28 +178,29 @@ public class FloatingService extends Service{
  }
  void scenesTab(int filter){
   body.removeAllViews();
-  body.addView(t("Game Scenes",20,"#FFFFFF"));
+  body.addView(t("Game Scenes",16,"#FFFFFF"));
   LinearLayout tabs=row();String[] names={"All","System","Custom"};
   for(int i=0;i<3;i++){final int idx=i;
-   TextView tab=t(names[i],16,i==filter?"#FFFFFF":"#8FA6B5");tab.setGravity(Gravity.CENTER);
+   TextView tab=t(names[i],13,i==filter?"#FFFFFF":"#8FA6B5");tab.setGravity(Gravity.CENTER);
+   tab.setSingleLine(true);
    tab.setBackground(bg(i==filter?"#FF073A":"#1B2733",8));
-   LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-2,-2);p.setMargins(0,0,dp(8),dp(10));
-   tab.setLayoutParams(p);tab.setPadding(dp(14),dp(6),dp(14),dp(6));
+   LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-2,-2);p.setMargins(0,0,dp(6),dp(8));
+   tab.setLayoutParams(p);tab.setPadding(dp(10),dp(4),dp(10),dp(4));
    tab.setOnClickListener(v->scenesTab(idx));tabs.addView(tab);
   }
   body.addView(tabs);
   if(filter==2){
    int n=addCustomCards();
-   TextView plus=t("＋",20,"#FFFFFF");plus.setGravity(Gravity.CENTER);
+   TextView plus=t("＋",16,"#FFFFFF");plus.setGravity(Gravity.CENTER);
    plus.setBackground(bd("#1B2733",30,"#63798C"));
-   LinearLayout.LayoutParams pp=new LinearLayout.LayoutParams(dp(44),dp(44));
+   LinearLayout.LayoutParams pp=new LinearLayout.LayoutParams(dp(38),dp(38));
    pp.gravity=Gravity.CENTER_HORIZONTAL;plus.setLayoutParams(pp);body.addView(plus);
    plus.setOnClickListener(v->{
     Intent i=new Intent(this,SceneSettingsActivity.class);
     i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);startActivity(i);
    });
-   body.addView(t("Add Custom\nScene",22,"#FFFFFF"));
-   if(n==0)body.addView(t("You haven't created\nany custom scenes",16,"#8FA6B5"));
+   body.addView(t("Add Custom\nScene",17,"#FFFFFF"));
+   if(n==0)body.addView(t("You haven't created\nany custom scenes",13,"#8FA6B5"));
    return;
   }
   String[][] all={{"♡","Login an...","Simulates a slow ..."},
@@ -225,14 +227,15 @@ public class FloatingService extends Service{
    LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,-2);p.setMargins(0,0,0,dp(8));
    c.setLayoutParams(p);
    LinearLayout r=row();
-   TextView ic=t(scenes[i][0],16,"#FFFFFF");ic.setGravity(Gravity.CENTER);
+   TextView ic=t(scenes[i][0],13,"#FFFFFF");ic.setGravity(Gravity.CENTER);
    ic.setBackground(bg(sel?"#FF073A":"#2A3947",8));
-   ic.setLayoutParams(new LinearLayout.LayoutParams(dp(34),dp(34)));r.addView(ic);
-   TextView name=t(scenes[i][1]+"  ♛",17,"#FFFFFF");
+   ic.setLayoutParams(new LinearLayout.LayoutParams(dp(28),dp(28)));r.addView(ic);
+   TextView name=t(scenes[i][1]+"  ♛",14,"#FFFFFF");name.setSingleLine(true);
    name.setLayoutParams(new LinearLayout.LayoutParams(0,-2,1));r.addView(name);
-   if(sel)r.addView(t("✓",16,"#FF073A"));
+   if(sel)r.addView(t("✓",13,"#FF073A"));
    c.addView(r);
-   TextView desc=t(scenes[i][2],15,"#63798C");desc.setPadding(dp(42),0,0,0);c.addView(desc);
+   TextView desc=t(scenes[i][2],12,"#63798C");desc.setSingleLine(true);
+   desc.setPadding(dp(36),0,0,0);c.addView(desc);
    c.setOnClickListener(v->{
     selectedScene=idx;
     sp.edit().putInt("selectedScene",idx).putString("activeVals","").apply();
@@ -244,7 +247,7 @@ public class FloatingService extends Service{
  }
  void controlTab(){
   body.removeAllViews();
-  LinearLayout r1=row();TextView a=t("Run Until Stopped",17,"#FFFFFF");
+  LinearLayout r1=row();TextView a=t("Run Until Stopped",14,"#FFFFFF");
   a.setLayoutParams(new LinearLayout.LayoutParams(0,-2,1));r1.addView(a);
   Switch until=new Switch(this);until.setChecked(runUntil);
   until.setOnCheckedChangeListener((v,on)->{
@@ -254,18 +257,18 @@ public class FloatingService extends Service{
     handler.removeCallbacks(b.tick);handler.post(b.tick);}
   });
   r1.addView(until);body.addView(r1);
-  LinearLayout r2=row();TextView b=t("Run Duration",17,"#FFFFFF");
+  LinearLayout r2=row();TextView b=t("Run Duration",14,"#FFFFFF");
   b.setLayoutParams(new LinearLayout.LayoutParams(0,-2,1));r2.addView(b);
-  TextView dur=t(String.format("%.1fs",duration),16,"#8FA6B5");r2.addView(dur);body.addView(r2);
+  TextView dur=t(String.format("%.1fs",duration),13,"#8FA6B5");r2.addView(dur);body.addView(r2);
   SeekBar s1=new SeekBar(this);s1.setMax(100);s1.setProgress((int)(duration*10));
   s1.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener(){
    public void onProgressChanged(SeekBar s,int p,boolean u){
     duration=Math.max(0.5,p/10.0);dur.setText(String.format("%.1fs",duration));}
    public void onStartTrackingTouch(SeekBar s){}public void onStopTrackingTouch(SeekBar s){}});
   body.addView(s1);
-  LinearLayout r3=row();TextView c=t("Floating Button Size",17,"#FFFFFF");
+  LinearLayout r3=row();TextView c=t("Floating Button Size",14,"#FFFFFF");
   c.setLayoutParams(new LinearLayout.LayoutParams(0,-2,1));r3.addView(c);
-  TextView pct=t(sp.getInt("appSize",100)+"%",16,"#8FA6B5");r3.addView(pct);body.addView(r3);
+  TextView pct=t(sp.getInt("appSize",100)+"%",13,"#8FA6B5");r3.addView(pct);body.addView(r3);
   SeekBar s2=new SeekBar(this);s2.setMax(100);s2.setProgress(sp.getInt("appSize",100));
   s2.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener(){
    public void onProgressChanged(SeekBar s,int p,boolean u){
@@ -273,9 +276,9 @@ public class FloatingService extends Service{
     for(Bubble bb:bubbles){bb.sp.edit().putInt("appSize",p).apply();refreshBubble(bb);}}
    public void onStartTrackingTouch(SeekBar s){}public void onStopTrackingTouch(SeekBar s){}});
   body.addView(s2);
-  LinearLayout r5=row();TextView e=t("Bubble Transparency",17,"#FFFFFF");
+  LinearLayout r5=row();TextView e=t("Bubble Transparency",14,"#FFFFFF");
   e.setLayoutParams(new LinearLayout.LayoutParams(0,-2,1));r5.addView(e);
-  TextView alphaPct=t(sp.getInt("bubbleAlpha",100)+"%",16,"#8FA6B5");r5.addView(alphaPct);body.addView(r5);
+  TextView alphaPct=t(sp.getInt("bubbleAlpha",100)+"%",13,"#8FA6B5");r5.addView(alphaPct);body.addView(r5);
   SeekBar s3=new SeekBar(this);s3.setMax(100);s3.setProgress(sp.getInt("bubbleAlpha",100));
   s3.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener(){
    public void onProgressChanged(SeekBar s,int p,boolean u){
@@ -283,11 +286,11 @@ public class FloatingService extends Service{
     for(Bubble bb:bubbles){bb.sp.edit().putInt("bubbleAlpha",p).apply();refreshBubble(bb);}}
    public void onStartTrackingTouch(SeekBar s){}public void onStopTrackingTouch(SeekBar s){}});
   body.addView(s3);
-  LinearLayout r4=row();TextView d=t("Lock Button Position",17,"#FFFFFF");
+  LinearLayout r4=row();TextView d=t("Lock Button Position",14,"#FFFFFF");
   d.setLayoutParams(new LinearLayout.LayoutParams(0,-2,1));r4.addView(d);
   Switch lock=new Switch(this);lock.setChecked(locked);
   lock.setOnCheckedChangeListener((v,on)->locked=on);r4.addView(lock);body.addView(r4);
-  TextView custom=t("Customize Floating\nButton        ›",17,"#FFFFFF");
+  TextView custom=t("Customize Floating\nButton        ›",14,"#FFFFFF");
   custom.setBackground(bd("#121E29",12,"#263645"));custom.setPadding(dp(14),dp(12),dp(14),dp(12));
   LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,-2);p.setMargins(0,dp(10),0,0);
   custom.setLayoutParams(p);body.addView(custom);
@@ -299,7 +302,7 @@ public class FloatingService extends Service{
  void settingsTab(){
   body.removeAllViews();
   String[] opts={"Vibration Feedback","Sound Feedback","Keep Screen On","Show on Lock Screen"};
-  for(String o:opts){LinearLayout r=row();TextView tx=t(o,16,"#FFFFFF");
+  for(String o:opts){LinearLayout r=row();TextView tx=t(o,13,"#FFFFFF");
    tx.setLayoutParams(new LinearLayout.LayoutParams(0,-2,1));r.addView(tx);
    Switch sw=new Switch(this);sw.setChecked(true);r.addView(sw);body.addView(r);}
  }
@@ -322,10 +325,10 @@ public class FloatingService extends Service{
   box=col();box.setBackground(bd("#F20A1622",18,"#263645"));
   box.setPadding(dp(14),dp(12),dp(14),dp(12));box.setVisibility(View.GONE);
   LinearLayout head=row();
-  TextView logo2=t("🔥 JOANNKA PING 🔥",13,"#FF073A");
+  TextView logo2=t("🔥 JOANNKA PING 🔥",11,"#FF073A");
   logo2.setSingleLine(true);
   logo2.setLayoutParams(new LinearLayout.LayoutParams(0,-2,1));head.addView(logo2);
-  TextView collapse=t("☰◂",17,"#FFFFFF");
+  TextView collapse=t("☰◂",14,"#FFFFFF");
   collapse.setOnClickListener(v->{
    open=false;box.setVisibility(View.GONE);
    WindowManager.LayoutParams bp=(WindowManager.LayoutParams)box.getLayoutParams();
@@ -340,7 +343,7 @@ public class FloatingService extends Service{
   LinearLayout icons=row();icons.setGravity(Gravity.CENTER);
   String[] ic={"▤","🎚","⚙"};TextView[] iv=new TextView[3];
   for(int i=0;i<3;i++){final int idx=i;
-   TextView v=t(ic[i],19,i==0?"#FF073A":"#8FA6B5");v.setGravity(Gravity.CENTER);
+   TextView v=t(ic[i],16,i==0?"#FF073A":"#8FA6B5");v.setGravity(Gravity.CENTER);
    v.setLayoutParams(new LinearLayout.LayoutParams(0,-2,1));
    v.setOnClickListener(x->{
     for(int j=0;j<3;j++)iv[j].setTextColor(Color.parseColor(j==idx?"#FF073A":"#8FA6B5"));
