@@ -4,6 +4,7 @@ import java.io.*;import java.net.*;import java.nio.*;import java.util.*;import j
 public class PingVpnService extends VpnService{
  ParcelFileDescriptor tun;Thread reader;volatile boolean running=false;
  ExecutorService pool=Executors.newCachedThreadPool();
+ ExecutorService tcpPool=Executors.newSingleThreadExecutor();
  Map<String,DatagramSocket> sockets=new ConcurrentHashMap<>();
  Map<String,Conn> conns=new ConcurrentHashMap<>();
  int[] vals={0,0,60,60,25,25,1,1,0,0,0,0};
@@ -113,7 +114,9 @@ public class PingVpnService extends VpnService{
     int len=in.read(buf);
     if(len<=0)continue;
     byte[] packet=Arrays.copyOf(buf,len);
-    pool.execute(()->handle(packet));
+    int proto=packet.length>9?packet[9]&0xFF:0;
+    if(proto==6)tcpPool.execute(()->handle(packet));
+    else pool.execute(()->handle(packet));
    }catch(Exception e){break;}
   }
  }
@@ -238,16 +241,14 @@ public class PingVpnService extends VpnService{
     if(skip<payloadLen){
      byte[] data=Arrays.copyOfRange(payload,skip,payloadLen);
      c.clientSeq=seq+payloadLen;
-     pool.execute(()->{
-      try{
-       long wait=delayMs(true)+throttle(true,data.length);
-       if(wait>0)Thread.sleep(wait);
-       synchronized(c){
-        if(c.connected&&c.out!=null){c.out.write(data);c.out.flush();}
-        else c.pending.write(data);
-       }
-      }catch(Exception e){}
-     });
+     try{
+      long wait=delayMs(true)+throttle(true,data.length);
+      if(wait>0)Thread.sleep(wait);
+      synchronized(c){
+       if(c.connected&&c.out!=null){c.out.write(data);c.out.flush();}
+       else c.pending.write(data);
+      }
+     }catch(Exception e){}
     }
    }
    writeTun(buildTcp(dstIp,srcIp,dstPort,srcPort,c.serverSeq,c.clientSeq,0x10,new byte[0]));
