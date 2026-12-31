@@ -82,8 +82,6 @@ public class PingVpnService extends VpnService{
   b.setSession("JOANNKA PING");
   b.addAddress("10.8.0.2",32);
   b.addRoute("0.0.0.0",0);
-  b.addAddress("fd00::2",128);
-  b.addRoute("::",0);
   b.addDnsServer("8.8.8.8");
   b.addDnsServer("1.1.1.1");
   b.setMtu(1280);
