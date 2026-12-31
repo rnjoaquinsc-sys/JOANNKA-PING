@@ -86,6 +86,8 @@ public class PingVpnService extends VpnService{
   b.addRoute("::",0);
   b.addDnsServer("8.8.8.8");
   b.addDnsServer("1.1.1.1");
+  b.addDnsServer("2001:4860:4860::8888");
+  b.addDnsServer("2606:4700:4700::1111");
   b.setMtu(1280);
   try{b.addDisallowedApplication(getPackageName());}catch(Exception e){}
   tun=b.establish();
