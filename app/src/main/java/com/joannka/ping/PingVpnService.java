@@ -74,21 +74,23 @@ public class PingVpnService extends VpnService{
    return START_STICKY;}
   if(running){loadVals();return START_STICKY;}
   loadVals();startAt=System.currentTimeMillis();nextUpAt=0;nextDownAt=0;
+  SharedPreferences sp=getSharedPreferences("float",MODE_PRIVATE);
+  String game=sp.getString("gamePackage","");
+  boolean onlyGame=!game.isEmpty()&&!game.equals(getPackageName());
   Builder b=new Builder();
   b.setSession("JOANNKA PING");
   b.addAddress("10.8.0.2",32);
   b.addRoute("0.0.0.0",0);
   b.addAddress("fd00::2",128);
   b.addRoute("::",0);
-  b.addDnsServer("8.8.8.8");
-  b.addDnsServer("1.1.1.1");
+  if(!onlyGame){
+   b.addDnsServer("8.8.8.8");
+   b.addDnsServer("1.1.1.1");
+  }
   b.setMtu(1280);
-  SharedPreferences sp=getSharedPreferences("float",MODE_PRIVATE);
-  String game=sp.getString("gamePackage","");
-  boolean onlyGame=false;
-  try{
-   if(!game.isEmpty()&&!game.equals(getPackageName())){
-    b.addAllowedApplication(game);onlyGame=true;
+  if(onlyGame){
+   try{
+    b.addAllowedApplication(game);
     String[] extra={"com.google.android.gms","com.android.vending",
      "com.google.android.gsf","com.dts.freefireth","com.dts.freefiremax"};
     for(String pkg:extra){
@@ -96,8 +98,8 @@ public class PingVpnService extends VpnService{
       try{b.addAllowedApplication(pkg);}catch(Exception e){}
      }
     }
-   }
-  }catch(Exception e){onlyGame=false;}
+   }catch(Exception e){onlyGame=false;}
+  }
   if(!onlyGame){
    try{b.addDisallowedApplication(getPackageName());}catch(Exception e){}
   }
