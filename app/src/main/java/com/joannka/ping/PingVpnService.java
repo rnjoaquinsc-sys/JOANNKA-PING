@@ -93,7 +93,7 @@ public class PingVpnService extends VpnService{
    if(active){loadVals();startAt=System.currentTimeMillis();nextUpAt=0;nextDownAt=0;}
    return START_STICKY;}
   if(running){loadVals();return START_STICKY;}
-  if(intent!=null&&intent.hasExtra("active")&&!wantActive)return START_NOT_STICKY;
+  if(intent!=null&&intent.hasExtra("active")&&!wantActive&&tun!=null)return START_NOT_STICKY;
   active=wantActive;
   loadVals();startAt=System.currentTimeMillis();nextUpAt=0;nextDownAt=0;
   Builder b=new Builder();
@@ -101,9 +101,22 @@ public class PingVpnService extends VpnService{
   b.addAddress("10.0.0.2",32);
   b.addDnsServer("8.8.8.8");
   b.addRoute("0.0.0.0",0);
+  try{
+   b.addAddress("fd00:1::2",128);
+   b.addRoute("::",0);
+  }catch(Exception e){}
   b.setMtu(1500);
   b.setBlocking(true);
-  try{b.addDisallowedApplication(getPackageName());}catch(Exception e){}
+  String game=getSharedPreferences("float",MODE_PRIVATE)
+   .getString("gamePackage","");
+  boolean onlyGame=false;
+  try{
+   if(!game.isEmpty()&&!game.equals(getPackageName())){
+    b.addAllowedApplication(game);onlyGame=true;
+   }
+  }catch(Exception e){}
+  if(!onlyGame)
+   try{b.addDisallowedApplication(getPackageName());}catch(Exception e){}
   tun=b.establish();
   if(tun==null)return START_NOT_STICKY;
   running=true;
@@ -141,9 +154,36 @@ public class PingVpnService extends VpnService{
    }catch(Exception e){break;}
   }
  }
+ void rejectV6(byte[] p){
+  if(p.length<40)return;
+  int next=p[6]&0xFF;
+  if(next==58)return;
+  byte[] src=Arrays.copyOfRange(p,8,24);
+  byte[] dst=Arrays.copyOfRange(p,24,40);
+  int orig=Math.min(p.length,48);
+  int icmpLen=8+orig;
+  ByteBuffer bb=ByteBuffer.allocate(40+icmpLen);
+  bb.put((byte)0x60);bb.put((byte)0);bb.putShort((short)0);
+  bb.putShort((short)icmpLen);
+  bb.put((byte)58);bb.put((byte)64);
+  bb.put(dst);bb.put(src);
+  bb.put((byte)1);bb.put((byte)0);bb.putShort((short)0);
+  bb.putInt(0);
+  bb.put(p,0,orig);
+  byte[] packet=bb.array();
+  ByteBuffer pseudo=ByteBuffer.allocate(40+icmpLen);
+  pseudo.put(dst);pseudo.put(src);
+  pseudo.putInt(icmpLen);
+  pseudo.put((byte)0);pseudo.put((byte)0);pseudo.put((byte)0);pseudo.put((byte)58);
+  pseudo.put(packet,40,icmpLen);
+  int cs=checksum(pseudo.array(),0,pseudo.array().length);
+  packet[42]=(byte)(cs>>8);packet[43]=(byte)cs;
+  writeTun(packet);
+ }
  void handle(byte[] p){
   if(p.length<20)return;
   int ver=(p[0]>>4)&0xF;
+  if(ver==6){rejectV6(p);return;}
   if(ver!=4)return;
   int off=(p[0]&0xF)*4;int protocol=p[9]&0xFF;
   byte[] srcIp=Arrays.copyOfRange(p,12,16);
