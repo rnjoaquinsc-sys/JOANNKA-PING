@@ -1,8 +1,9 @@
 package com.joannka.ping;
 import android.app.*;import android.content.*;import android.graphics.*;import android.graphics.drawable.*;import android.os.*;import android.text.*;import android.view.*;import android.widget.*;
-import org.json.*;
+import org.json.*;import java.util.*;
 public class SceneSettingsActivity extends Activity{
  SharedPreferences sp;LinearLayout root;int tab=0,selected=0;
+ int[] editVals=null;int valPos=0;List<EditText> numFields=new ArrayList<>();
  String[][] scenes={
   {"♡","Login and Matchmaking","Simulates a slow network during login, authentication, list loading, and queue entry to test lobby flows."},
   {"⚡","Skill Cast Stability","Adds light jitter and slight packet loss to test cast timing, interrupts, and hit feedback consistency."},
@@ -12,6 +13,16 @@ public class SceneSettingsActivity extends Activity{
   {"⌖","Looting and Angle Holding","Simulates light stutter and fluctuation during tactical rotation to test camera switching, scouting, and angle holding."},
   {"🏆","Final Circle Stress Test","Simulates extreme late-game latency, jitter, and burst loss to validate stability in chaotic final-circle fights."},
   {"⚔","MOBA Teamfight Combo","Designed to test combo timing, crowd-control chains, and skill feedback during MOBA teamfights."}};
+ int[][] sceneVals={
+  {128,256,180,180,40,40,2,2,0,0,0,0},
+  {0,0,60,60,25,25,1,1,0,0,0,0},
+  {0,0,220,220,30,30,0,0,0,0,0,0},
+  {0,0,120,120,70,70,3,3,0,0,0,0},
+  {0,0,150,150,90,90,6,6,300,200,300,200},
+  {64,128,90,90,35,35,1,1,0,0,0,0},
+  {32,64,260,260,110,110,10,10,500,300,500,300},
+  {0,0,140,140,60,60,4,4,0,0,0,0}};
+ String[] sceneProtos={"ALL","UDP","UDP","UDP","UDP","UDP","ALL","UDP"};
  int dp(int v){return(int)(v*getResources().getDisplayMetrics().density);}
  GradientDrawable bg(String c,int r){GradientDrawable g=new GradientDrawable();g.setColor(Color.parseColor(c));g.setCornerRadius(dp(r));return g;}
  GradientDrawable bd(String c,int r,String s){GradientDrawable g=bg(c,r);g.setStroke(dp(1),Color.parseColor(s));return g;}
@@ -22,7 +33,7 @@ public class SceneSettingsActivity extends Activity{
   try{return new JSONArray(sp.getString("customScenes","[]"));}
   catch(Exception e){return new JSONArray();}
  }
- LinearLayout sceneCard(String icon,String name,String desc,boolean sel,Runnable click){
+ LinearLayout sceneCard(String icon,String name,String desc,boolean sel,Runnable click,Runnable dotsClick){
   LinearLayout c=col();c.setBackground(bd("#121E29",16,sel?"#00E676":"#263645"));
   c.setPadding(dp(14),dp(14),dp(14),dp(14));
   LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,-2);p.setMargins(0,0,0,dp(12));
@@ -33,7 +44,10 @@ public class SceneSettingsActivity extends Activity{
   ic.setLayoutParams(new LinearLayout.LayoutParams(dp(48),dp(48)));r.addView(ic);
   TextView n=t(name+"  ♛",18,"#E8F1F8");n.setPadding(dp(12),0,0,0);
   n.setLayoutParams(new LinearLayout.LayoutParams(0,-2,1));r.addView(n);
-  r.addView(t(sel?"✓":"⋮",20,sel?"#00E676":"#63798C"));c.addView(r);
+  if(sel)r.addView(t("✓",18,"#00E676"));
+  TextView dots=t("⋮",24,"#B9CBD8");dots.setGravity(Gravity.CENTER);
+  dots.setPadding(dp(10),dp(6),dp(4),dp(6));
+  dots.setOnClickListener(v->dotsClick.run());r.addView(dots);c.addView(r);
   TextView d=t(desc,15,"#63798C");d.setPadding(dp(60),dp(4),0,0);c.addView(d);
   c.setOnClickListener(v->click.run());return c;
  }
@@ -62,15 +76,23 @@ public class SceneSettingsActivity extends Activity{
   if(tab!=2){
    for(int i=0;i<scenes.length;i++){final int idx=i;
     root.addView(sceneCard(scenes[i][0],scenes[i][1],scenes[i][2],selected==i,
-     ()->{selected=idx;sp.edit().putInt("selectedScene",idx).apply();showList();}));
+     ()->{selected=idx;sp.edit().putInt("selectedScene",idx).apply();showList();},
+     ()->showAdd(scenes[idx][1],scenes[idx][2],sceneVals[idx],sceneProtos[idx],-1)));
    }
   }
   if(tab!=1){
    JSONArray arr=customs();
-   for(int i=0;i<arr.length();i++){
+   for(int i=0;i<arr.length();i++){final int idx=i;
     try{JSONObject o=arr.getJSONObject(i);
      root.addView(sceneCard("★",o.optString("name"),o.optString("desc"),false,
-      ()->Toast.makeText(this,o.optString("name")+" selected",Toast.LENGTH_SHORT).show()));
+      ()->Toast.makeText(this,o.optString("name")+" selected",Toast.LENGTH_SHORT).show(),
+      ()->{
+       int[] vs=new int[12];
+       JSONArray a=o.optJSONArray("vals");
+       if(a!=null)for(int j=0;j<12&&j<a.length();j++)vs[j]=a.optInt(j);
+       showAdd(o.optString("name"),o.optString("desc"),vs,
+        o.optString("protocol","ALL"),idx);
+      }));
     }catch(Exception e){}
    }
    if(tab==2&&arr.length()==0){
@@ -94,16 +116,18 @@ public class SceneSettingsActivity extends Activity{
   LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,-2);p.setMargins(0,dp(6),0,dp(12));
   e.setLayoutParams(p);return e;
  }
+ int nextVal(){return editVals!=null&&valPos<editVals.length?editVals[valPos++]:0;}
  void numField(LinearLayout parent,String label,String unit){
   parent.addView(t(label,16,"#B9CBD8"));
   LinearLayout r=row();r.setBackground(bd("#0A1622",10,"#263645"));
   r.setPadding(dp(14),dp(4),dp(14),dp(4));
   LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,-2);p.setMargins(0,dp(6),0,dp(12));
   r.setLayoutParams(p);
-  EditText e=new EditText(this);e.setText("0");e.setTextColor(Color.WHITE);e.setTextSize(20);
+  EditText e=new EditText(this);e.setText(""+nextVal());
+  e.setTextColor(Color.WHITE);e.setTextSize(20);
   e.setBackground(null);e.setInputType(InputType.TYPE_CLASS_NUMBER);
   e.setLayoutParams(new LinearLayout.LayoutParams(0,-2,1));r.addView(e);
-  r.addView(t(unit,15,"#63798C"));parent.addView(r);
+  r.addView(t(unit,15,"#63798C"));numFields.add(e);parent.addView(r);
  }
  LinearLayout section(String title){
   LinearLayout c=col();c.setBackground(bd("#121E29",16,"#263645"));
@@ -121,16 +145,18 @@ public class SceneSettingsActivity extends Activity{
    arrow.setText(show?"⌄":"›");});
   root.addView(c);return fields;
  }
- void showAdd(){
+ void showAdd(){showAdd("","",null,"ALL",-1);}
+ void showAdd(String preName,String preDesc,int[] vals,String proto,int editIdx){
+  editVals=vals;valPos=0;numFields.clear();
   root.removeAllViews();
   LinearLayout head=row();
   TextView back=t("‹",32,"#FFFFFF");back.setOnClickListener(v->{tab=2;showList();});head.addView(back);
-  TextView title=t("  Add Scene",24,"#FFFFFF");
+  TextView title=t(editIdx>=0||vals!=null?"  Scene Config":"  Add Scene",24,"#FFFFFF");
   title.setLayoutParams(new LinearLayout.LayoutParams(0,-2,1));head.addView(title);
   TextView floppy=t("💾",20,"#FFFFFF");head.addView(floppy);root.addView(head);
   TextView nameLabel=t("* Scene Name",17,"#E8F1F8");nameLabel.setPadding(0,dp(18),0,0);
   root.addView(nameLabel);
-  EditText name=field("Enter scene name");root.addView(name);
+  EditText name=field("Enter scene name");name.setText(preName);root.addView(name);
   LinearLayout descHead=row();
   TextView dl=t("Description",17,"#E8F1F8");
   dl.setLayoutParams(new LinearLayout.LayoutParams(0,-2,1));descHead.addView(dl);
@@ -141,7 +167,7 @@ public class SceneSettingsActivity extends Activity{
    public void afterTextChanged(Editable e){count.setText(e.length()+"/80");}
    public void beforeTextChanged(CharSequence s,int a,int b,int c){}
    public void onTextChanged(CharSequence s,int a,int b,int c){}});
-  root.addView(desc);
+  desc.setText(preDesc);root.addView(desc);
   LinearLayout bw=section("🌐 Bandwidth");
   numField(bw,"Uplink Bandwidth","kbps");numField(bw,"Downlink Bandwidth","kbps");
   LinearLayout lat=section("⇌ Latency");
@@ -167,6 +193,8 @@ public class SceneSettingsActivity extends Activity{
   LinearLayout.LayoutParams spp=new LinearLayout.LayoutParams(-1,dp(52));
   spp.setMargins(0,dp(8),0,dp(16));protocol.setLayoutParams(spp);
   root.addView(protocol);
+  String[] protos={"ALL","TCP","UDP","ICMP"};
+  for(int i=0;i<4;i++)if(protos[i].equals(proto))protocol.setSelection(i);
   Button save=new Button(this);save.setText("Save");save.setTextSize(18);
   save.setTextColor(Color.WHITE);save.setAllCaps(false);
   save.setBackground(bg("#00D65F",12));save.setPadding(0,dp(14),0,dp(14));
@@ -176,7 +204,14 @@ public class SceneSettingsActivity extends Activity{
    try{JSONArray arr=customs();JSONObject o=new JSONObject();
     o.put("name",n);o.put("desc",desc.getText().toString());
     o.put("protocol",protocol.getSelectedItem().toString());
-    arr.put(o);sp.edit().putString("customScenes",arr.toString()).apply();
+    JSONArray vs=new JSONArray();
+    for(EditText e:numFields){
+     String s=e.getText().toString().trim();
+     vs.put(s.isEmpty()?0:Integer.parseInt(s));
+    }
+    o.put("vals",vs);
+    if(editIdx>=0)arr.put(editIdx,o);else arr.put(o);
+    sp.edit().putString("customScenes",arr.toString()).apply();
    }catch(Exception e){}
    Toast.makeText(this,"Scene saved",Toast.LENGTH_SHORT).show();
    tab=2;showList();
@@ -189,6 +224,12 @@ public class SceneSettingsActivity extends Activity{
   selected=sp.getInt("selectedScene",0);
   ScrollView sc=new ScrollView(this);sc.setBackgroundColor(Color.parseColor("#06121C"));
   root=col();root.setPadding(dp(14),dp(12),dp(14),dp(26));sc.addView(root);
-  showList();setContentView(sc);
+  if(getIntent().hasExtra("name"))
+   showAdd(getIntent().getStringExtra("name"),
+    getIntent().getStringExtra("desc"),
+    getIntent().getIntArrayExtra("vals"),
+    getIntent().getStringExtra("protocol"),-1);
+  else showList();
+  setContentView(sc);
  }
 }
