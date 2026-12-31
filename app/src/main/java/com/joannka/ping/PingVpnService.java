@@ -94,6 +94,14 @@ public class PingVpnService extends VpnService{
  }
  public int onStartCommand(Intent intent,int flags,int startId){
   if(intent!=null&&intent.getBooleanExtra("stop",false)){stopVpn();return START_NOT_STICKY;}
+  if(intent!=null&&intent.getBooleanExtra("snapshot",false)){
+   debug("--- OPEN ---");
+   for(Conn c:conns.values())
+    debug("OPEN "+ipStr(c.dstIp)+":"+c.dstPort
+     +" up="+c.upBytes+" down="+c.downBytes
+     +" sinAck="+(c.serverSeq-c.clientAck));
+   debug("UDP sockets="+sockets.size());
+   return running?START_STICKY:START_NOT_STICKY;}
   if(intent!=null&&intent.getBooleanExtra("reload",false)){
    if(running)loadVals();
    return running?START_STICKY:START_NOT_STICKY;}
