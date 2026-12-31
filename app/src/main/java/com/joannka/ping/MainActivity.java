@@ -30,6 +30,7 @@ public class MainActivity extends Activity{
  void startVpn(){
   Intent vpn=VpnService.prepare(this);
   if(vpn!=null)startActivityForResult(vpn,7);
+  else startService(new Intent(this,PingVpnService.class));
  }
  void stopVpn(){
   Intent stop=new Intent(this,PingVpnService.class);
@@ -37,7 +38,7 @@ public class MainActivity extends Activity{
  }
  protected void onActivityResult(int req,int res,Intent data){
   super.onActivityResult(req,res,data);
-  if(req==7&&res==RESULT_OK)openFloat();
+  if(req==7&&res==RESULT_OK){openFloat();startService(new Intent(this,PingVpnService.class));}
  }
  void pickApp(){
   PackageManager pm=getPackageManager();
