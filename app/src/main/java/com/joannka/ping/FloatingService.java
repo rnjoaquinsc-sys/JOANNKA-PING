@@ -1,5 +1,5 @@
 package com.joannka.ping;
-import android.app.*;import android.content.*;import android.graphics.*;import android.graphics.drawable.*;import android.os.*;import android.text.*;import android.text.style.*;import android.view.*;import android.widget.*;
+import android.app.*;import android.content.*;import android.graphics.*;import android.graphics.drawable.*;import android.os.*;import android.view.*;import android.widget.*;
 public class FloatingService extends Service{
  WindowManager wm;LinearLayout panel,body;TextView ghost;boolean open=false,locked=false,counting=false;
  Handler handler=new Handler(Looper.getMainLooper());long startTime;
@@ -58,20 +58,20 @@ public class FloatingService extends Service{
  }
  Runnable tick=new Runnable(){public void run(){
   if(!counting)return;
+  if(runUntil){
+   ghost.setText(stopGlyph());
+   ghost.setTextColor(Color.parseColor(sp.getString("stopColor","#FFFFFF")));
+   ghost.setTextSize(14+sp.getInt("stopSize",30)/2);
+   return;
+  }
   double elapsed=(System.currentTimeMillis()-startTime)/1000.0;
-  double left=runUntil?elapsed:duration-elapsed;
-  if(!runUntil&&left<=0){stopCount();return;}
+  double left=duration-elapsed;
+  if(left<=0){stopCount();return;}
   String dec=sp.getString("cdDecimals","3.68");
   int places=dec.equals("3")?0:dec.equals("3.6")?1:2;
-  String num=String.format("%."+places+"f",left);
-  String icon=stopGlyph();
-  SpannableString ss=new SpannableString(icon+"\n"+num);
-  ss.setSpan(new ForegroundColorSpan(Color.parseColor(sp.getString("stopColor","#FFFFFF"))),
-   0,icon.length(),0);
-  ss.setSpan(new RelativeSizeSpan(0.6f+sp.getInt("stopSize",30)/50f),0,icon.length(),0);
-  ss.setSpan(new ForegroundColorSpan(Color.WHITE),icon.length()+1,ss.length(),0);
+  ghost.setTextColor(Color.WHITE);
   ghost.setTextSize(10+Math.max(10,sp.getInt("cdFont",30))/3);
-  ghost.setText(ss);
+  ghost.setText(String.format("%."+places+"f",left));
   handler.postDelayed(this,50);
  }};
  void scenesTab(int filter){
@@ -134,7 +134,10 @@ public class FloatingService extends Service{
   LinearLayout r1=row();TextView a=t("Run Until Stopped",17,"#FFFFFF");
   a.setLayoutParams(new LinearLayout.LayoutParams(0,-2,1));r1.addView(a);
   Switch until=new Switch(this);until.setChecked(runUntil);
-  until.setOnCheckedChangeListener((v,on)->runUntil=on);
+  until.setOnCheckedChangeListener((v,on)->{
+   runUntil=on;
+   if(counting){startTime=System.currentTimeMillis();handler.removeCallbacks(tick);handler.post(tick);}
+  });
   r1.addView(until);body.addView(r1);
   LinearLayout r2=row();TextView b=t("Run Duration",17,"#FFFFFF");
   b.setLayoutParams(new LinearLayout.LayoutParams(0,-2,1));r2.addView(b);
