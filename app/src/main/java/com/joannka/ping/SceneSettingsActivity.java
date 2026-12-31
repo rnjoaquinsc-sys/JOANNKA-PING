@@ -127,7 +127,7 @@ public class SceneSettingsActivity extends Activity{
   TextView back=t("‹",32,"#FFFFFF");back.setOnClickListener(v->{tab=2;showList();});head.addView(back);
   TextView title=t("  Add Scene",24,"#FFFFFF");
   title.setLayoutParams(new LinearLayout.LayoutParams(0,-2,1));head.addView(title);
-  head.addView(t("💾",20,"#FFFFFF"));root.addView(head);
+  TextView floppy=t("💾",20,"#FFFFFF");head.addView(floppy);root.addView(head);
   TextView nameLabel=t("* Scene Name",17,"#E8F1F8");nameLabel.setPadding(0,dp(18),0,0);
   root.addView(nameLabel);
   EditText name=field("Enter scene name");root.addView(name);
@@ -181,6 +181,7 @@ public class SceneSettingsActivity extends Activity{
    Toast.makeText(this,"Scene saved",Toast.LENGTH_SHORT).show();
    tab=2;showList();
   });
+  floppy.setOnClickListener(v->save.performClick());
   root.addView(save);
  }
  protected void onCreate(Bundle b){super.onCreate(b);
