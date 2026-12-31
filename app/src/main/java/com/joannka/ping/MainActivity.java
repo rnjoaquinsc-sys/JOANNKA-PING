@@ -3,6 +3,7 @@ import android.app.*;import android.content.*;import android.content.pm.*;import
 import java.util.*;
 public class MainActivity extends Activity{
  ImageView appIcon;TextView appCount,status;SharedPreferences sp;
+ boolean runningUi=false;
  int dp(int v){return(int)(v*getResources().getDisplayMetrics().density);}
  GradientDrawable bg(String c,int r){GradientDrawable g=new GradientDrawable();g.setColor(Color.parseColor(c));g.setCornerRadius(dp(r));return g;}
  GradientDrawable bd(String c,int r,String s){GradientDrawable g=bg(c,r);g.setStroke(dp(1),Color.parseColor(s));return g;}
@@ -24,13 +25,19 @@ public class MainActivity extends Activity{
   }
  }
  void reloadVpn(){
+  if(!runningUi)return;
   Intent reload=new Intent(this,PingVpnService.class);
   reload.putExtra("reload",true);startService(reload);
  }
  void startVpn(){
   Intent vpn=VpnService.prepare(this);
   if(vpn!=null)startActivityForResult(vpn,7);
-  else startService(new Intent(this,PingVpnService.class));
+  else{
+   openFloat();
+   Intent i=new Intent(this,PingVpnService.class);
+   i.putExtra("active",false);
+   startService(i);
+  }
  }
  void stopVpn(){
   Intent stop=new Intent(this,PingVpnService.class);
@@ -38,7 +45,12 @@ public class MainActivity extends Activity{
  }
  protected void onActivityResult(int req,int res,Intent data){
   super.onActivityResult(req,res,data);
-  if(req==7&&res==RESULT_OK){openFloat();startService(new Intent(this,PingVpnService.class));}
+  if(req==7&&res==RESULT_OK){
+   openFloat();
+   Intent i=new Intent(this,PingVpnService.class);
+   i.putExtra("active",false);
+   startService(i);
+  }
  }
  void pickApp(){
   PackageManager pm=getPackageManager();
@@ -52,8 +64,15 @@ public class MainActivity extends Activity{
     appIcon.setImageDrawable(apps.get(w).loadIcon(pm));
     appCount.setText("1 app selected");
     sp.edit().putString("gamePackage",apps.get(w).activityInfo.packageName).apply();
-    Toast.makeText(this,names[w]+" selected",Toast.LENGTH_SHORT).show();
+    Toast.makeText(this,names[w]+" selected, restart Start",Toast.LENGTH_SHORT).show();
    }).show();
+ }
+ void syncScene(int idx){
+  for(int i=1;i<=10;i++){
+   String name=i==1?"float":"float"+i;
+   getSharedPreferences(name,MODE_PRIVATE).edit()
+    .putInt("selectedScene",idx).putString("activeVals","").apply();
+  }
  }
  protected void onCreate(Bundle b){super.onCreate(b);
   sp=getSharedPreferences("float",MODE_PRIVATE);
@@ -85,7 +104,7 @@ public class MainActivity extends Activity{
   selHead.addView(sel);selHead.addView(one("ⓘ User Manual",14,"#E8F1F8"));root.addView(selHead);
   LinearLayout game=card();game.setGravity(Gravity.CENTER_HORIZONTAL);game.setPadding(dp(14),dp(20),dp(14),dp(18));
   appIcon=new ImageView(this);appIcon.setLayoutParams(new LinearLayout.LayoutParams(dp(56),dp(56)));
-  String savedGame=sp.getString("gamePackage","com.zhiliaoapp.musically");
+  String savedGame=sp.getString("gamePackage","com.dts.freefiremax");
   try{appIcon.setImageDrawable(getPackageManager().getApplicationIcon(savedGame));}
   catch(Exception e){appIcon.setImageResource(android.R.drawable.sym_def_app_icon);}
   game.addView(appIcon);
@@ -138,7 +157,7 @@ public class MainActivity extends Activity{
    c.setOnClickListener(v->{
     for(int j=0;j<cards.length;j++)
      cards[j].setBackground(bd(j==idx?"#2A0A12":"#141E28",16,j==idx?"#FF073A":"#33424F"));
-    sp.edit().putInt("selectedScene",idx).putString("activeVals","").apply();
+    syncScene(idx);
     reloadVpn();
    });
    if(i==savedScene)c.setBackground(bd("#2A0A12",16,"#FF073A"));
@@ -168,14 +187,14 @@ public class MainActivity extends Activity{
    r.setOnClickListener(v->startActivity(new Intent(this,SceneSettingsActivity.class)));
   }
   root.addView(ac);
-  final boolean[] on={false};
-  start.setOnClickListener(v->{on[0]=!on[0];
-   start.setText(on[0]?"Stop Network Simulation":"Start Network Simulation");
-   start.setBackground(bg(on[0]?"#E53935":"#FF073A",12));
-   status.setText(on[0]?"● Running":"● Stopped");
-   status.setTextColor(Color.parseColor(on[0]?"#FF073A":"#FF5252"));
-   if(on[0]){openFloat();startVpn();}
-   else{stopService(new Intent(this,FloatingService.class));stopVpn();}
+  start.setOnClickListener(v->{
+   runningUi=!runningUi;
+   start.setText(runningUi?"Stop Network Simulation":"Start Network Simulation");
+   start.setBackground(bg(runningUi?"#E53935":"#FF073A",12));
+   status.setText(runningUi?"● Running":"● Stopped");
+   status.setTextColor(Color.parseColor(runningUi?"#FF073A":"#FF5252"));
+   if(runningUi)startVpn();
+   else{stopVpn();stopService(new Intent(this,FloatingService.class));}
   });
   setContentView(sc);
  }
