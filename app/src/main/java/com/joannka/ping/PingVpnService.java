@@ -79,8 +79,8 @@ public class PingVpnService extends VpnService{
    if(active){loadVals();startAt=System.currentTimeMillis();nextUpAt=0;nextDownAt=0;}
    return START_STICKY;}
   if(running){loadVals();return START_STICKY;}
-  if(!wantActive)return START_NOT_STICKY;
-  active=true;
+  if(intent!=null&&intent.hasExtra("active")&&!wantActive)return START_NOT_STICKY;
+  active=wantActive;
   loadVals();startAt=System.currentTimeMillis();nextUpAt=0;nextDownAt=0;
   Builder b=new Builder();
   b.setSession("JOANNKA PING");
