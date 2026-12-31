@@ -1,5 +1,5 @@
 package com.joannka.ping;
-import android.content.*;import android.net.*;import android.os.*;import android.widget.*;
+import android.content.*;import android.net.*;import android.os.*;
 import java.io.*;import java.net.*;import java.nio.*;import java.util.*;import java.util.concurrent.*;
 public class PingVpnService extends VpnService{
  ParcelFileDescriptor tun;Thread reader;volatile boolean running=false;
@@ -11,10 +11,6 @@ public class PingVpnService extends VpnService{
  Random rnd=new Random();
  long startAt=0;volatile boolean active=false;
  long nextUpAt=0,nextDownAt=0;
- void toast(String s){
-  new Handler(Looper.getMainLooper()).post(()->
-   Toast.makeText(this,s,Toast.LENGTH_LONG).show());
- }
  int[][] sceneVals={
   {128,256,180,180,40,40,2,2,0,0,0,0},
   {0,0,60,60,25,25,1,1,0,0,0,0},
@@ -77,7 +73,6 @@ public class PingVpnService extends VpnService{
   if(intent!=null&&intent.hasExtra("active")){
    if(!running){active=false;stopSelf();return START_NOT_STICKY;}
    active=intent.getBooleanExtra("active",false);
-   toast("EFECTO "+(active?"ON":"OFF"));
    if(active){loadVals();startAt=System.currentTimeMillis();nextUpAt=0;nextDownAt=0;}
    return START_STICKY;}
   if(running){loadVals();return START_STICKY;}
@@ -96,7 +91,6 @@ public class PingVpnService extends VpnService{
   tun=b.establish();
   if(tun==null)return START_NOT_STICKY;
   running=true;
-  toast("VPN START efecto OFF");
   reader=new Thread(this::readLoop);reader.start();
   return START_STICKY;
  }
@@ -157,6 +151,27 @@ public class PingVpnService extends VpnService{
   if(p.length<off)return;
   if(protocol==17)handleUdp(p,off,srcIp,dstIp,ver);
   else if(protocol==6)handleTcp(p,off,srcIp,dstIp,ver);
+  else if(protocol==1||protocol==58)handleIcmp(p,off,srcIp,dstIp,ver,protocol);
+ }
+ void handleIcmp(byte[] p,int off,byte[] srcIp,byte[] dstIp,int ver,int protocol){
+  if(p.length<off+8)return;
+  int type=p[off]&0xFF;
+  boolean echo=(ver==4&&type==8)||(ver==6&&type==128);
+  if(!echo)return;
+  if(lost(true)||lost(false))return;
+  byte[] seg=Arrays.copyOfRange(p,off,p.length);
+  seg[0]=(byte)(ver==4?0:129);
+  seg[1]=0;seg[2]=0;seg[3]=0;
+  int cs=ver==6?pseudoChecksum(dstIp,srcIp,58,seg,ver)
+               :checksum(seg,0,seg.length);
+  seg[2]=(byte)(cs>>8);seg[3]=(byte)cs;
+  long wait=delayMs(true)+delayMs(false);
+  pool.execute(()->{
+   try{
+    if(wait>0)Thread.sleep(wait);
+    writeTun(buildIp(dstIp,srcIp,protocol,seg,ver));
+   }catch(Exception e){}
+  });
  }
  byte[] normalizeIp(byte[] ip,int ver){
   if(ver==4&&ip.length==16)return Arrays.copyOfRange(ip,12,16);
