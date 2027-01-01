@@ -73,16 +73,23 @@ public class FloatingService extends Service{
  Bubble owner(){return panelOwner!=null?panelOwner:(bubbles.isEmpty()?null:bubbles.get(0));}
  SharedPreferences ownerSp(){Bubble o=owner();return o!=null?o.sp:sp;}
  void applyScene(Bubble b){
-  sp.edit().putInt("selectedScene",b.sp.getInt("selectedScene",0))
-   .putString("activeVals",b.sp.getString("activeVals","")).commit();
+  int sc=b.sp.getInt("bScene",sp.getInt("selectedScene",0));
+  String vs=b.sp.getString("bVals",sp.getString("activeVals",""));
+  sp.edit().putInt("selectedScene",sc).putString("activeVals",vs).commit();
  }
  void stopCount(Bubble b){
   if(!b.counting)return;
   b.counting=false;
   handler.removeCallbacks(b.tick);
   if(b.stopTask!=null)handler.removeCallbacks(b.stopTask);
-  boolean any=false;for(Bubble bb:bubbles)if(bb.counting)any=true;
-  if(!any)setLag(false);
+  Bubble activeBubble=null;
+  for(Bubble bb:bubbles)if(bb.counting)activeBubble=bb;
+  if(activeBubble!=null){
+   applyScene(activeBubble);
+   reloadVpn();
+  }else{
+   setLag(false);
+  }
   refreshBubble(b);vibrate(b,"Vibrate on Stop");
  }
  void startCount(Bubble b){
@@ -107,6 +114,10 @@ public class FloatingService extends Service{
   final Bubble b=new Bubble();
   int idx=bubbles.size();
   b.sp=getSharedPreferences(idx==0?"float":"float"+(idx+1),MODE_PRIVATE);
+  if(!b.sp.contains("bScene")){
+   b.sp.edit().putInt("bScene",sp.getInt("selectedScene",0))
+    .putString("bVals",sp.getString("activeVals","")).apply();
+  }
   b.duration=Double.longBitsToDouble(b.sp.getLong("duration",Double.doubleToLongBits(2.0)));
   b.runUntil=b.sp.getBoolean("runUntil",false);
   b.locked=b.sp.getBoolean("locked",false);
@@ -177,11 +188,11 @@ public class FloatingService extends Service{
    sb.append(a!=null&&i<a.length()?a.optInt(i):0);}
   return sb.toString();
  }
-  int addCustomCards(){
+  int addCustomCards(int currentFilter){
   JSONArray arr;
   try{arr=new JSONArray(sp.getString("customScenes","[]"));}
   catch(Exception e){arr=new JSONArray();}
-  String active=ownerSp().getString("activeVals","");
+  String active=ownerSp().getString("bVals","");
   for(int i=0;i<arr.length();i++){
    try{
     JSONObject o=arr.getJSONObject(i);
@@ -205,7 +216,10 @@ public class FloatingService extends Service{
     TextView desc=t(ds,12,"#63798C");desc.setSingleLine(true);
     desc.setPadding(dp(36),0,0,0);c.addView(desc);
     c.setOnClickListener(v->{
-     ownerSp().edit().putString("activeVals",vs).apply();scenesTab(0);
+     ownerSp().edit().putString("bVals",vs).commit();
+     Bubble o2=owner();
+     if(o2!=null&&o2.counting){applyScene(o2);reloadVpn();}
+     scenesTab(currentFilter);
     });
     body.addView(c);
    }catch(Exception e){}
@@ -226,7 +240,7 @@ public class FloatingService extends Service{
   }
   body.addView(tabs);
   if(filter==2){
-   int n=addCustomCards();
+   int n=addCustomCards(2);
    TextView plus=t("＋",16,"#FFFFFF");plus.setGravity(Gravity.CENTER);
    plus.setBackground(bd("#1B2733",30,"#63798C"));
    LinearLayout.LayoutParams pp=new LinearLayout.LayoutParams(dp(38),dp(38));
@@ -255,9 +269,9 @@ public class FloatingService extends Service{
    {"⚡","Skill Cas...","Adds light jitter and..."}};
   String[][] scenes=filter==1?system:all;
   int[] order=filter==1?new int[]{5,6,7,4,0,1}:new int[]{0,1,2,3,4,5,6,7};
-  String active=ownerSp().getString("activeVals","");
+  String active=ownerSp().getString("bVals","");
   for(int i=0;i<scenes.length;i++){final int idx=order[i];
-   boolean sel=active.isEmpty()&&idx==ownerSp().getInt("selectedScene",0);
+   boolean sel=active.isEmpty()&&idx==ownerSp().getInt("bScene",0);
    LinearLayout c=col();c.setBackground(bd("#121E29",12,sel?"#FF073A":"#263645"));
    c.setPadding(dp(10),dp(8),dp(10),dp(8));
    LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,-2);p.setMargins(0,0,0,dp(8));
@@ -273,12 +287,14 @@ public class FloatingService extends Service{
    TextView desc=t(scenes[i][2],12,"#63798C");desc.setSingleLine(true);
    desc.setPadding(dp(36),0,0,0);c.addView(desc);
    c.setOnClickListener(v->{
-    ownerSp().edit().putInt("selectedScene",idx).putString("activeVals","").apply();
+    ownerSp().edit().putInt("bScene",idx).putString("bVals","").commit();
+    Bubble o2=owner();
+    if(o2!=null&&o2.counting){applyScene(o2);reloadVpn();}
     scenesTab(filter);
    });
    body.addView(c);
   }
-  if(filter==0)addCustomCards();
+  if(filter==0)addCustomCards(0);
  }
   void controlTab(){
   body.removeAllViews();
