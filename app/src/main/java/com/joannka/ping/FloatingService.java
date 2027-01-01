@@ -9,7 +9,7 @@ public class FloatingService extends Service{
  class Bubble{
   TextView view;WindowManager.LayoutParams p;SharedPreferences sp;
   boolean counting=false,runUntil=false,locked=false;
-  long startTime;double frac=1,duration=2.0;Runnable tick;
+  long startTime;double frac=1,duration=2.0;Runnable tick,stopTask;
  }
  int dp(int v){return(int)(v*getResources().getDisplayMetrics().density);}
  GradientDrawable bg(String c,int r){GradientDrawable g=new GradientDrawable();g.setColor(Color.parseColor(c));g.setCornerRadius(dp(r));return g;}
@@ -67,25 +67,41 @@ public class FloatingService extends Service{
  }
  void reloadVpn(){
   Intent i=new Intent(this,PingVpnService.class);
-  i.putExtra("reload",true);startService(i);
+  i.putExtra("reload",true);
+  startService(i);
  }
  Bubble owner(){return panelOwner!=null?panelOwner:(bubbles.isEmpty()?null:bubbles.get(0));}
  SharedPreferences ownerSp(){Bubble o=owner();return o!=null?o.sp:sp;}
  void applyScene(Bubble b){
   sp.edit().putInt("selectedScene",b.sp.getInt("selectedScene",0))
-   .putString("activeVals",b.sp.getString("activeVals","")).apply();
-  reloadVpn();
+   .putString("activeVals",b.sp.getString("activeVals","")).commit();
  }
  void stopCount(Bubble b){
-  b.counting=false;handler.removeCallbacks(b.tick);
+  if(!b.counting)return;
+  b.counting=false;
+  handler.removeCallbacks(b.tick);
+  if(b.stopTask!=null)handler.removeCallbacks(b.stopTask);
   boolean any=false;for(Bubble bb:bubbles)if(bb.counting)any=true;
   if(!any)setLag(false);
   refreshBubble(b);vibrate(b,"Vibrate on Stop");
  }
  void startCount(Bubble b){
-  b.counting=true;b.frac=1;b.startTime=System.currentTimeMillis();applyScene(b);setLag(true);
-  b.view.setTypeface(null,Typeface.BOLD);refreshBubble(b);vibrate(b,"Vibrate on Start");
-  handler.removeCallbacks(b.tick);handler.post(b.tick);
+  b.counting=true;
+  b.frac=1;
+  b.startTime=SystemClock.elapsedRealtime();
+  applyScene(b);
+  setLag(true);
+  b.view.setTypeface(null,Typeface.BOLD);
+  refreshBubble(b);
+  vibrate(b,"Vibrate on Start");
+  handler.removeCallbacks(b.tick);
+  if(b.stopTask!=null)handler.removeCallbacks(b.stopTask);
+  if(!b.runUntil){
+   long durMs=Math.round(b.duration*1000.0);
+   b.stopTask=()->stopCount(b);
+   handler.postDelayed(b.stopTask,durMs);
+  }
+  handler.post(b.tick);
  }
  Bubble makeBubble(){
   final Bubble b=new Bubble();
@@ -104,7 +120,7 @@ public class FloatingService extends Service{
   b.p.y=b.sp.getInt("posY",dp(180)+idx*dp(24));
   b.tick=new Runnable(){public void run(){
    if(!b.counting)return;
-   double elapsed=(System.currentTimeMillis()-b.startTime)/1000.0;
+   double elapsed=(SystemClock.elapsedRealtime()-b.startTime)/1000.0;
    double left=b.duration-elapsed;
    if(!b.runUntil&&left<=0){stopCount(b);return;}
    b.frac=b.runUntil?1:Math.max(0,left/b.duration);
@@ -119,9 +135,9 @@ public class FloatingService extends Service{
     int places=dec.equals("3")?0:dec.equals("3.6")?1:2;
     b.view.setTextColor(Color.WHITE);
     b.view.setTextSize(10+Math.max(10,b.sp.getInt("cdFont",30))/3);
-    b.view.setText(String.format("%."+places+"f",left));
+    b.view.setText(String.format("%."+places+"f",Math.max(0.0,left)));
    }
-   handler.postDelayed(this,50);
+   handler.postDelayed(this,25);
   }};
   b.view.setOnTouchListener(new View.OnTouchListener(){
    int sx,sy;float tx,ty;boolean moved;long downAt;
@@ -161,7 +177,7 @@ public class FloatingService extends Service{
    sb.append(a!=null&&i<a.length()?a.optInt(i):0);}
   return sb.toString();
  }
- int addCustomCards(){
+  int addCustomCards(){
   JSONArray arr;
   try{arr=new JSONArray(sp.getString("customScenes","[]"));}
   catch(Exception e){arr=new JSONArray();}
@@ -264,7 +280,7 @@ public class FloatingService extends Service{
   }
   if(filter==0)addCustomCards();
  }
- void controlTab(){
+  void controlTab(){
   body.removeAllViews();
   final Bubble o=owner();if(o==null)return;
   LinearLayout r1=row();TextView a=t("Run Until Stopped",14,"#FFFFFF");
@@ -274,8 +290,14 @@ public class FloatingService extends Service{
    o.runUntil=on;
    o.sp.edit().putBoolean("runUntil",on).apply();
    if(o.counting){
-    o.startTime=System.currentTimeMillis();
-    handler.removeCallbacks(o.tick);handler.post(o.tick);}
+    o.startTime=SystemClock.elapsedRealtime();
+    if(o.stopTask!=null)handler.removeCallbacks(o.stopTask);
+    if(!on){
+     o.stopTask=()->stopCount(o);
+     handler.postDelayed(o.stopTask,Math.round(o.duration*1000.0));
+    }
+    handler.removeCallbacks(o.tick);handler.post(o.tick);
+   }
   });
   r1.addView(until);body.addView(r1);
   LinearLayout r2=row();TextView b=t("Run Duration",14,"#FFFFFF");
@@ -403,7 +425,11 @@ public class FloatingService extends Service{
  }
  public void onDestroy(){
   setLag(false);
-  for(Bubble b:bubbles){handler.removeCallbacks(b.tick);wm.removeView(b.view);}
+  for(Bubble b:bubbles){
+   handler.removeCallbacks(b.tick);
+   if(b.stopTask!=null)handler.removeCallbacks(b.stopTask);
+   wm.removeView(b.view);
+  }
   bubbles.clear();
   if(box!=null)wm.removeView(box);box=null;wm=null;super.onDestroy();
  }
