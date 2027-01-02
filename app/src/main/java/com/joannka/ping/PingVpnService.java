@@ -1,5 +1,6 @@
 package com.joannka.ping;
 import android.content.*;import android.net.*;import android.os.*;
+import org.json.*;
 import java.io.*;import java.net.*;import java.nio.*;import java.util.*;import java.util.concurrent.*;
 public class PingVpnService extends VpnService{
  ParcelFileDescriptor tun;Thread reader;volatile boolean running=false;
@@ -12,6 +13,7 @@ public class PingVpnService extends VpnService{
  Map<String,Long> upNext=new ConcurrentHashMap<>();
  Map<String,Long> downNext=new ConcurrentHashMap<>();
  int[] vals={0,0,60,60,25,25,1,1,0,0,0,0};
+ String activeProto="ALL";
  Random rnd=new Random();
  long startAt=0;volatile boolean active=false;
  long nextUpAt=0,nextDownAt=0;
@@ -20,10 +22,11 @@ public class PingVpnService extends VpnService{
   {0,0,60,60,25,25,1,1,0,0,0,0},
   {0,0,220,220,30,30,0,0,0,0,0,0},
   {0,0,120,120,70,70,3,3,0,0,0,0},
+  {0,0,140,140,60,60,4,4,0,0,0,0},
   {0,0,150,150,90,90,6,6,300,2000,300,2000},
-  {64,128,90,90,35,35,1,1,0,0,0,0},
   {32,64,260,260,110,110,10,10,500,3000,500,3000},
-  {0,0,140,140,60,60,4,4,0,0,0,0}};
+  {64,128,90,90,35,35,1,1,0,0,0,0}};
+ String[] sceneProtos={"ALL","UDP","UDP","UDP","UDP","UDP","ALL","UDP"};
  class Conn{
   Socket sock;OutputStream out;
   byte[] clientIp,dstIp;int clientPort,dstPort,ver;
@@ -50,25 +53,46 @@ public class PingVpnService extends VpnService{
    String[] p=custom.split(",");int[] v=new int[12];
    for(int i=0;i<12&&i<p.length;i++)try{v[i]=Integer.parseInt(p[i].trim());}catch(Exception e){}
    vals=v;
+   activeProto="ALL";
+   try{
+    JSONArray arr=new JSONArray(sp.getString("customScenes","[]"));
+    for(int i=0;i<arr.length();i++){
+     JSONObject o=arr.getJSONObject(i);
+     JSONArray a=o.optJSONArray("vals");
+     if(a!=null){
+      StringBuilder sb=new StringBuilder();
+      for(int j=0;j<12;j++){if(j>0)sb.append(",");sb.append(j<a.length()?a.optInt(j):0);}
+      if(sb.toString().equals(custom)){activeProto=o.optString("protocol","ALL");break;}
+     }
+    }
+   }catch(Exception e){}
   }else{
    int sel=sp.getInt("selectedScene",0);
-   if(sel>=0&&sel<sceneVals.length)vals=sceneVals[sel].clone();
+   if(sel>=0&&sel<sceneVals.length){
+    vals=sceneVals[sel].clone();
+    activeProto=sceneProtos[sel];
+   }
   }
  }
- long spikeExtra(boolean up){
-  int spikeMs=up?vals[8]:vals[10];int every=up?vals[9]:vals[11];
-  if(spikeMs<=0||every<=0)return 0;
-  long t=(System.currentTimeMillis()-startAt)%every;
-  return t<spikeMs?spikeMs:0;
+ boolean matchProto(String proto){
+  return activeProto.equals("ALL")||activeProto.equalsIgnoreCase(proto);
  }
  long delayMs(boolean up){
   if(!active)return 0;
   int lat=up?vals[2]:vals[3];int jit=up?vals[4]:vals[5];
-  long d=lat+(jit>0?rnd.nextInt(jit*2+1)-jit:0)+spikeExtra(up);
+  long d=lat+(jit>0?rnd.nextInt(jit*2+1)-jit:0);
   return Math.max(0,d);
  }
  boolean lost(boolean up){
   if(!active)return false;
+  int dropMs=up?vals[8]:vals[10];
+  int relMs=up?vals[9]:vals[11];
+  if(dropMs>0){
+   if(relMs<=0)return true;
+   long cycle=(long)dropMs+relMs;
+   long t=(System.currentTimeMillis()-startAt)%cycle;
+   if(t<dropMs)return true;
+  }
   int pct=up?vals[6]:vals[7];
   return pct>0&&rnd.nextInt(100)<pct;
  }
@@ -224,11 +248,19 @@ public class PingVpnService extends VpnService{
  void handleIcmp(byte[] p,int off,byte[] srcIp,byte[] dstIp,int ver){
   if(p.length<off+8)return;
   if((p[off]&0xFF)!=8)return;
+  boolean apply=matchProto("ICMP");
+  if(apply&&lost(true))return;
   byte[] seg=Arrays.copyOfRange(p,off,p.length);
   seg[0]=0;seg[2]=0;seg[3]=0;
   int cs=checksum(seg,0,seg.length);
   seg[2]=(byte)(cs>>8);seg[3]=(byte)cs;
-  writeTun(buildIp(dstIp,srcIp,1,seg,ver));
+  byte[] outPkt=buildIp(dstIp,srcIp,1,seg,ver);
+  if(!apply||!active){writeTun(outPkt);return;}
+  long delay=delayMs(true)+delayMs(false);
+  final boolean wasActive=active;
+  sched.schedule(()->{
+   if(running&&(!wasActive||active))writeTun(outPkt);
+  },delay,TimeUnit.MILLISECONDS);
  }
  byte[] normalizeIp(byte[] ip,int ver){
   if(ip.length==16)return Arrays.copyOfRange(ip,12,16);
@@ -253,7 +285,7 @@ public class PingVpnService extends VpnService{
     final byte[] cip=srcIp.clone(),dip=dstIp.clone();
     pool.execute(()->receiveLoop(fs,cip,srcPort,dip,dstPort,key,ver));
    }
-   boolean bypass=bypassUdp(dstPort);
+   boolean bypass=bypassUdp(dstPort)||!matchProto("UDP");
    if(!bypass&&lost(true))return;
    long wait=bypass?0:delayMs(true)+throttle(true,data.length);
    long delay=orderedAt(upNext,key,wait);
@@ -275,7 +307,7 @@ public class PingVpnService extends VpnService{
    try{
     DatagramPacket dp=new DatagramPacket(buf,buf.length);
     sock.receive(dp);
-    boolean bypass=bypassUdp(dstPort);
+    boolean bypass=bypassUdp(dstPort)||!matchProto("UDP");
     if(!bypass&&lost(false))continue;
     byte[] data=Arrays.copyOf(dp.getData(),dp.getLength());
     byte[] fromIp=normalizeIp(dp.getAddress().getAddress(),ver);
@@ -366,6 +398,8 @@ public class PingVpnService extends VpnService{
   c.clientWindow=window;
   if(ack&&ackNum>c.clientAck)c.clientAck=ackNum;
   if(payloadLen>0){
+   boolean applyTcp=matchProto("TCP");
+   if(applyTcp&&lost(true))return;
    synchronized(c){
     if(seq+payloadLen>c.clientSeq){
      int skip=(int)Math.max(0,c.clientSeq-seq);
@@ -396,6 +430,10 @@ public class PingVpnService extends VpnService{
    while(running&&!c.closed){
     byte[] data=c.queue.take();
     if(data.length==0){try{c.sock.shutdownOutput();}catch(Exception e){}break;}
+    if(active&&matchProto("TCP")){
+     long wait=delayMs(true)+throttle(true,data.length);
+     if(wait>0)Thread.sleep(wait);
+    }
     c.out.write(data);c.out.flush();c.upBytes+=data.length;
    }
   }catch(Exception e){}
@@ -406,6 +444,12 @@ public class PingVpnService extends VpnService{
    InputStream in=c.sock.getInputStream();
    int n;
    while(running&&!c.closed&&(n=in.read(buf))>0){
+    boolean applyTcp=matchProto("TCP");
+    if(applyTcp&&lost(false))continue;
+    if(active&&applyTcp){
+     long wait=delayMs(false)+throttle(false,n);
+     if(wait>0)Thread.sleep(wait);
+    }
     c.downBytes+=n;
     byte[] data=Arrays.copyOf(buf,n);
     int off=0;
