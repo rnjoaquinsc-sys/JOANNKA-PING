@@ -102,82 +102,66 @@ public class PingVpnService extends VpnService{
      +" up="+c.upBytes+" down="+c.downBytes
      +" sinAck="+(c.serverSeq-c.clientAck));
    debug("UDP sockets="+sockets.size());
-   return running?START_STICKY:START_NOT_STICKY;}
+   return running?START_STICKY:START_NOT_STICKY;
+  }
   if(intent!=null&&intent.getBooleanExtra("reload",false)){
    if(running)loadVals();
-   return running?START_STICKY:START_NOT_STICKY;}
+   return running?START_STICKY:START_NOT_STICKY;
+  }
   boolean wantActive=intent!=null&&intent.getBooleanExtra("active",false);
   if(intent!=null&&intent.hasExtra("active")&&running){
    active=wantActive;
-   if(active){loadVals();startAt=System.currentTimeMillis();nextUpAt=0;nextDownAt=0;}
-   return START_STICKY;}
+   nextUpAt=0;nextDownAt=0;
+   upNext.clear();downNext.clear();
+   if(active){loadVals();startAt=System.currentTimeMillis();}
+   return START_STICKY;
+  }
   if(running){loadVals();return START_STICKY;}
   if(intent!=null&&intent.hasExtra("active")&&!wantActive&&!running
    &&!intent.getBooleanExtra("startVpn",false))return START_NOT_STICKY;
   active=wantActive;
   loadVals();startAt=System.currentTimeMillis();nextUpAt=0;nextDownAt=0;
+  upNext.clear();downNext.clear();
   getSharedPreferences("float",MODE_PRIVATE).edit()
    .putString("debugLog","").apply();
   Builder b=new Builder();
   b.setSession("JOANNKA PING");
   b.addAddress("10.0.0.2",32);
-  b.addDnsServer("8.8.8.8");
   b.addRoute("0.0.0.0",0);
+  b.addDnsServer("8.8.8.8");
   try{
-   b.addAddress("fd00:1::2",128);
-   b.addRoute("::",0);
+   String pkg=getSharedPreferences("float",MODE_PRIVATE).getString("targetApp","");
+   if(!pkg.isEmpty())b.addAllowedApplication(pkg);
   }catch(Exception e){}
-  b.setMtu(1280);
-  b.setBlocking(true);
-  String game=getSharedPreferences("float",MODE_PRIVATE)
-   .getString("gamePackage","");
-  boolean onlyGame=false;
-  try{
-   if(!game.isEmpty()&&!game.equals(getPackageName())){
-    b.addAllowedApplication(game);onlyGame=true;
-   }
-  }catch(Exception e){}
-  if(!onlyGame)
-   try{b.addDisallowedApplication(getPackageName());}catch(Exception e){}
-  debug("VPN game="+game+" only="+onlyGame);
   tun=b.establish();
-  if(tun==null){debug("VPN establish NULL");return START_NOT_STICKY;}
+  if(tun==null){stopSelf();return START_NOT_STICKY;}
   running=true;
-  reader=new Thread(this::readLoop);reader.start();
+  reader=new Thread(()->{
+   byte[] buf=new byte[32767];
+   try{
+    FileInputStream in=new FileInputStream(tun.getFileDescriptor());
+    int n;
+    while(running&&(n=in.read(buf))>0){
+     byte[] pkt=Arrays.copyOf(buf,n);
+     handle(pkt);
+    }
+   }catch(Exception e){}
+  });
+  reader.start();
   return START_STICKY;
  }
  void stopVpn(){
   running=false;active=false;
-  for(DatagramSocket s:sockets.values())s.close();
-  sockets.clear();upNext.clear();downNext.clear();
+  upNext.clear();downNext.clear();
+  for(DatagramSocket s:sockets.values())try{s.close();}catch(Exception e){}
+  sockets.clear();
   for(Conn c:conns.values()){c.closed=true;try{if(c.sock!=null)c.sock.close();}catch(Exception e){}}
   conns.clear();
-  try{if(tun!=null)tun.close();}catch(Exception e){}
-  tun=null;stopSelf();
+  try{if(tun!=null){tun.close();tun=null;}}catch(Exception e){}
+  if(reader!=null){reader.interrupt();reader=null;}
+  stopSelf();
  }
- int protoOf(byte[] p){
-  if(p.length<20)return 0;
-  int ver=(p[0]>>4)&0xF;
-  if(ver==4)return p[9]&0xFF;
-  return 0;
- }
- void readLoop(){
-  ParcelFileDescriptor t=tun;if(t==null)return;
-  FileInputStream in=new FileInputStream(t.getFileDescriptor());
-  byte[] buf=new byte[32767];
-  while(running){
-   try{
-    int len=in.read(buf);
-    if(len<=0)continue;
-    byte[] packet=Arrays.copyOf(buf,len);
-    int proto=protoOf(packet);
-    if(proto==6)tcpPool.execute(()->handle(packet));
-    else if(proto==17)udpPool.execute(()->handle(packet));
-    else pool.execute(()->handle(packet));
-   }catch(Exception e){break;}
-  }
- }
- void rejectV6(byte[] p){
+  void rejectV6(byte[] p){
   if(p.length<40)return;
   int next=p[6]&0xFF;
   if(next==58)return;
@@ -256,9 +240,10 @@ public class PingVpnService extends VpnService{
    long delay=orderedAt(upNext,key,wait);
    final DatagramSocket fs=sock;
    final byte[] fd=data,fdst=dstIp.clone();
+   final boolean wasActive=active;
    sched.schedule(()->{
     try{
-     if(running&&!fs.isClosed())
+     if(running&&!fs.isClosed()&&(!wasActive||active))
       fs.send(new DatagramPacket(fd,fd.length,InetAddress.getByAddress(fdst),dstPort));
     }catch(Exception e){}
    },delay,TimeUnit.MILLISECONDS);
@@ -278,14 +263,16 @@ public class PingVpnService extends VpnService{
     int fromPort=dp.getPort();
     long wait=bypass?0:delayMs(false)+throttle(false,data.length);
     long delay=orderedAt(downNext,key,wait);
+    final boolean wasActive=active;
     sched.schedule(()->{
-     if(running)writeTun(buildUdp(fromIp,clientIp,fromPort,clientPort,data,ver));
+     if(running&&(!wasActive||active))
+      writeTun(buildUdp(fromIp,clientIp,fromPort,clientPort,data,ver));
     },delay,TimeUnit.MILLISECONDS);
    }catch(Exception e){break;}
   }
   sockets.remove(key,sock);
  }
- int parseWindowScale(byte[] p,int ihl,int dataOff){
+  int parseWindowScale(byte[] p,int ihl,int dataOff){
   int i=ihl+20,end=ihl+dataOff;
   while(i<end){
    int kind=p[i]&0xFF;
@@ -430,7 +417,7 @@ public class PingVpnService extends VpnService{
   conns.remove(key,c);
   try{if(c.sock!=null)c.sock.close();}catch(Exception e){}
  }
- synchronized void writeTun(byte[] packet){
+  synchronized void writeTun(byte[] packet){
   try{
    ParcelFileDescriptor t=tun;
    if(!running||t==null)return;
